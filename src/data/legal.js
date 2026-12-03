@@ -3,13 +3,13 @@
 // Al cambiar un texto, subir LEGAL_VERSION: cada pedido y cuenta guarda la versión que aceptó.
 import { money, site } from '../config/site'
 
-export const LEGAL_VERSION = '2026-11-03-borrador-4'
+export const LEGAL_VERSION = '2026-12-02-borrador-5'
 
 const data = site.legal
 const pending = (value, label) => value || `[[${label}]]`
-const owner = pending(data.razonSocial, 'Razón social')
+const operator = data.razonSocial ? ` es operado por ${data.razonSocial}` : '' // opcional: la titular pidió no mostrar su nombre
 const ruc = pending(data.ruc, 'RUC')
-const domicile = pending(data.domicilio, 'Domicilio legal')
+const domicile = data.domicilio ? `, con domicilio en ${data.domicilio}` : '' // opcional: el cliente pidió omitirlo
 const contact = pending(data.email, 'Correo de atención')
 
 export const LEGAL_PAGES = {
@@ -18,7 +18,7 @@ export const LEGAL_PAGES = {
     intro: `Estas condiciones se aplican a los pedidos que haces en la web de ${site.name}, con cuenta o como invitado.`,
     sections: [
       { title: 'Quiénes somos', blocks: [
-        `${site.name} es operado por ${owner}, RUC ${ruc}, con domicilio en ${domicile}.`,
+        `${site.name}${operator}, RUC ${ruc}${domicile}.`,
         `Para atención y consultas: ${contact} o WhatsApp ${site.whatsappLabel}.`,
       ] },
       { title: 'Qué vendemos', blocks: [
@@ -39,7 +39,7 @@ export const LEGAL_PAGES = {
         `El recojo es en: ${site.address}.`,
       ] },
       { title: 'Pagos', blocks: [
-        'Con Yape o Plin, pagas al número o QR que te mostramos y envías la captura por WhatsApp. Preparamos tu pedido cuando confirmamos el pago.',
+        'Con Yape o Plin, pagas con el QR que te mostramos y envías la captura por WhatsApp. Preparamos tu pedido cuando confirmamos el pago.',
         'Cuando esté disponible el pago con tarjeta, se procesa con Culqi. Escribes los datos de tu tarjeta en el formulario de Culqi y nosotros no los recibimos ni los guardamos.',
       ] },
       { title: 'Cancelaciones, cambios y reembolsos', blocks: [
@@ -66,7 +66,7 @@ export const LEGAL_PAGES = {
     intro: 'Aquí te contamos qué datos personales usamos, para qué y cómo puedes ejercer tus derechos, según la Ley N.° 29733 y su reglamento.',
     sections: [
       { title: 'Responsable de tus datos', blocks: [
-        `${owner}, RUC ${ruc}, con domicilio en ${domicile}. Contacto: ${contact}.`,
+        `${data.razonSocial || site.name}, RUC ${ruc}${domicile}. Contacto: ${contact}.`,
         `Banco de datos de clientes: ${pending(data.bancoDatos, 'Número de inscripción en el Registro Nacional de Protección de Datos Personales')}.`,
       ] },
       { title: 'Qué datos usamos', blocks: [

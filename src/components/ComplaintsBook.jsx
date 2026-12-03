@@ -14,9 +14,9 @@ function Provider({ date }) {
   const { razonSocial, ruc, domicilio } = site.legal
   return (
     <dl className="lr-provider">
-      <div><dt>Proveedor</dt><dd><Pending value={razonSocial} label="Razón social" /> ({site.name})</dd></div>
+      <div><dt>Proveedor</dt><dd>{razonSocial ? `${razonSocial} (${site.name})` : site.name}</dd></div>
       <div><dt>RUC</dt><dd><Pending value={ruc} label="RUC" /></dd></div>
-      <div><dt>Domicilio</dt><dd><Pending value={domicilio} label="Domicilio legal" /></dd></div>
+      {domicilio && <div><dt>Domicilio</dt><dd>{domicilio}</dd></div>}
       <div><dt>Fecha</dt><dd>{date}</dd></div>
     </dl>
   )

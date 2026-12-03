@@ -18,7 +18,7 @@ export function injectBusinessSchema() {
     image: url + 'og-image.jpg',
     logo: url + 'icon-512.png',
     servesCuisine: ['Peruana', 'Saludable'],
-    priceRange: 'S/ 10 - S/ 30',
+    priceRange: 'S/ 12 - S/ 30',
     paymentAccepted: culqiConfigurado ? 'Yape, Plin, tarjeta de crédito y débito' : 'Yape, Plin',
     currenciesAccepted: 'PEN',
     address: { '@type': 'PostalAddress', streetAddress: site.street, addressLocality: site.district, addressRegion: 'Lima', addressCountry: 'PE' },

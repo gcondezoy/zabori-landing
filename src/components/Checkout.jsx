@@ -68,12 +68,22 @@ function WalletPay({ done }) {
       {w.qr
         ? <img className="wallet-qr" src={w.qr} alt={`QR de ${w.label} de ${site.name}`} width="220" height="220" />
         : <div className="wallet-qr empty">QR de {w.label}<br /><small>(se agrega con los datos reales)</small></div>}
-      <div className="wallet-number">
-        <span><small>Número {w.label}</small><b>{w.number}</b><small>{w.holder}</small></span>
-        <button type="button" className="icon-btn" onClick={copy} aria-label="Copiar número">
-          {copied ? <Check size={18} weight="bold" /> : <Copy size={18} />}
-        </button>
-      </div>
+      {w.number
+        ? (
+          <div className="wallet-number">
+            <span><small>Número {w.label}</small><b>{w.number}</b><small>{w.holder}</small></span>
+            <button type="button" className="icon-btn" onClick={copy} aria-label="Copiar número">
+              {copied ? <Check size={18} weight="bold" /> : <Copy size={18} />}
+            </button>
+          </div>
+        )
+        : (
+          <>
+            {w.holder && <p className="wallet-holder">A nombre de <strong>{w.holder}</strong></p>}
+            <a className="btn ghost block" href={w.qr} download={`QR-${w.label}-${site.name}.png`}>Guardar QR en mi celular</a>
+            <p className="demo-note">¿Pagas desde este mismo celular? Guarda el QR y súbelo desde tu galería en {w.label}.</p>
+          </>
+        )}
       <a className="btn wa block" target="_blank" rel="noreferrer"
         href={zaboriWhatsapp(`Hola, hice el pedido ${done.code} por ${money(done.total)}. Te envío la captura de mi pago con ${w.label}.`)}>
         <WhatsappLogo size={20} weight="fill" /> Enviar captura por WhatsApp
@@ -321,7 +331,7 @@ export default function Checkout() {
 
             <div className="card-demo">
               {!card
-                ? `Al confirmar te mostramos el QR y número de ${site.wallets[method].label} para pagar.`
+                ? `Al confirmar te mostramos el QR de ${site.wallets[method].label} para pagar.`
                 : 'Pago seguro con tarjeta a través de Culqi. Tus datos de tarjeta no pasan por Zabori.'}
             </div>
             <label className="consent">

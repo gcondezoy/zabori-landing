@@ -781,6 +781,7 @@ h1, h2 { text-wrap: balance; }
 .done .btn.block { width: 100%; }
 .wallet { display: grid; gap: 12px; justify-items: center; width: 100%; color: var(--ink); }
 .wallet-step { font-size: 1.05rem; }
+.wallet-holder { text-align: center; }
 .wallet-qr { width: 200px; height: 200px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; object-fit: contain; }
 .wallet-qr.empty { display: grid; place-content: center; text-align: center; font-weight: 700; color: var(--muted); border-style: dashed; padding: 10px; }
 .wallet-number { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); text-align: left; }

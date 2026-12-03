@@ -20,10 +20,10 @@ export const weekSeed = {
 export const drinkSeed = { 1: 'Chicha morada', 2: 'Limonada', 3: 'Maracuyá', 4: 'Chicha morada', 5: 'Limonada', 6: 'Emoliente' }
 
 export const items = [
-  { id: 'm1', img: '/img/platos/m1.webp', cat: 'menu', name: 'Lomo saltado', desc: 'Con arroz y papas fritas.', price: 10, tone: '#034d5b', tag: 'Más pedido' },
-  { id: 'm2', img: '/img/platos/m2.webp', cat: 'menu', name: 'Arroz con mariscos', desc: 'Con salsa criolla.', price: 10, tone: '#0b6b7a' },
-  { id: 'm3', img: '/img/platos/m3.webp', cat: 'menu', name: 'Seco de res', desc: 'Con frejoles y arroz.', price: 10, tone: '#a87400' },
-  { id: 'm4', img: '/img/platos/m4.webp', cat: 'menu', name: 'Pollo a la plancha', desc: 'Con puré y ensalada.', price: 10, tone: '#1f6f5c', tag: 'Saludable' },
+  { id: 'm1', img: '/img/platos/m1.webp', cat: 'menu', name: 'Lomo saltado', desc: 'Con arroz y papas fritas.', price: 12, tone: '#034d5b', tag: 'Más pedido' },
+  { id: 'm2', img: '/img/platos/m2.webp', cat: 'menu', name: 'Arroz con mariscos', desc: 'Con salsa criolla.', price: 12, tone: '#0b6b7a' },
+  { id: 'm3', img: '/img/platos/m3.webp', cat: 'menu', name: 'Seco de res', desc: 'Con frejoles y arroz.', price: 12, tone: '#a87400' },
+  { id: 'm4', img: '/img/platos/m4.webp', cat: 'menu', name: 'Pollo a la plancha', desc: 'Con puré y ensalada.', price: 12, tone: '#1f6f5c', tag: 'Saludable' },
   // Entradas de EJEMPLO: no se piden solas, el cliente elige una al agregar su menú
   { id: 'e1', cat: 'entrada', name: 'Sopa de casa', desc: '', price: 0, tone: '#a87400' },
   { id: 'e2', cat: 'entrada', name: 'Ensalada fresca', desc: '', price: 0, tone: '#1f6f5c' },
