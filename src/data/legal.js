@@ -3,7 +3,7 @@
 // Al cambiar un texto, subir LEGAL_VERSION: cada pedido y cuenta guarda la versión que aceptó.
 import { money, site } from '../config/site'
 
-export const LEGAL_VERSION = '2026-12-02-borrador-6'
+export const LEGAL_VERSION = '2026-12-02-borrador-7'
 
 const data = site.legal
 const pending = (value, label) => value || `[[${label}]]`
@@ -40,7 +40,6 @@ export const LEGAL_PAGES = {
       ] },
       { title: 'Pagos', blocks: [
         'Con Yape o Plin, pagas con el QR que te mostramos y envías la captura por WhatsApp. Preparamos tu pedido cuando confirmamos el pago.',
-        'Cuando esté disponible el pago con tarjeta, se procesa con Culqi. Escribes los datos de tu tarjeta en el formulario de Culqi y nosotros no los recibimos ni los guardamos.',
       ] },
       { title: 'Cancelaciones, cambios y reembolsos', blocks: [
         '[[Definir hasta cuándo se puede cancelar o cambiar un pedido]]',
@@ -67,7 +66,7 @@ export const LEGAL_PAGES = {
     sections: [
       { title: 'Responsable de tus datos', blocks: [
         `${data.razonSocial || site.name}, RUC ${ruc}${domicile}. Contacto: ${contact}.`,
-        `Banco de datos de clientes: ${pending(data.bancoDatos, 'Número de inscripción en el Registro Nacional de Protección de Datos Personales')}.`,
+        ...(data.bancoDatos ? [`Banco de datos de clientes: ${data.bancoDatos}.`] : []),
       ] },
       { title: 'Qué datos usamos', blocks: [
         { list: [
@@ -76,7 +75,6 @@ export const LEGAL_PAGES = {
           'Del pedido: productos, montos, medio de pago, estado y fechas.',
           'Si pagas con Yape o Plin: la captura que nos envías por WhatsApp.',
           'Si activas los avisos del pedido: la dirección técnica que genera tu navegador para enviarte notificaciones. La borramos cuando tu pedido termina.',
-          'Si pagas con tarjeta: tu correo y la referencia del cobro. No recibimos ni guardamos el número, la fecha de vencimiento ni el código de seguridad.',
         ] },
       ] },
       { title: 'Para qué los usamos', blocks: [
@@ -93,24 +91,22 @@ export const LEGAL_PAGES = {
         'Recibir promociones es opcional y no afecta tus pedidos. Puedes quitar ese permiso en Mi cuenta o escribiéndonos.',
       ] },
       { title: 'Con quién los compartimos', blocks: [
-        'No vendemos tus datos. Solo los comparten los proveedores que necesitamos para operar:',
+        'No vendemos tus datos. El reparto lo hace nuestro propio equipo. Solo comparten tus datos los proveedores que necesitamos para operar:',
         { list: [
           'Supabase: base de datos y cuentas.',
           'Vercel: alojamiento de la web.',
-          'Culqi: procesa los pagos con tarjeta.',
           'Resend: envío de correos, cuando esté activo.',
           'Photon y OpenStreetMap: búsqueda de direcciones y mapa, cuando escribes tu dirección o usas tu ubicación.',
           'WhatsApp: si decides escribirnos por ese medio.',
           'El servicio de notificaciones de tu navegador (por ejemplo Google o Apple): si activas los avisos del pedido.',
-          '[[Indicar quién hace el reparto, si es un tercero]]',
         ] },
-        'Algunos de estos proveedores tienen sus servidores fuera del Perú. [[Confirmar con el abogado cómo informar esta transferencia internacional]]',
+        'Algunos de estos proveedores tienen sus servidores fuera del Perú. Al usar la web, tus datos pueden almacenarse en servidores de nuestros proveedores fuera del país.',
       ] },
       { title: 'Cuánto tiempo los guardamos', blocks: [
-        '[[Definir el plazo de conservación de pedidos y cuentas, según las obligaciones legales y contables]]',
+        'Los datos de pedidos se guardan 5 años por obligaciones contables. Los datos de tu cuenta, hasta que pidas eliminarla.',
       ] },
       { title: 'Tus derechos', blocks: [
-        `Puedes pedir acceso, rectificación, cancelación u oposición al uso de tus datos, y retirar tu consentimiento, escribiendo a ${contact}. [[Confirmar el procedimiento y los plazos de respuesta]]`,
+        `Puedes pedir acceso, rectificación, cancelación u oposición al uso de tus datos, y retirar tu consentimiento, escribiendo a ${contact} con tu nombre y tu pedido. Respondemos en los plazos que fija la ley.`,
         'Si no estás conforme con la atención, puedes acudir a la Autoridad Nacional de Protección de Datos Personales.',
       ] },
       { title: 'Seguridad y datos en tu navegador', blocks: [
@@ -118,7 +114,7 @@ export const LEGAL_PAGES = {
         'Tu navegador guarda tu carrito y tu sesión para que no los pierdas y, por un día, el código de tu último pedido con los últimos 4 dígitos de tu celular, para que puedas ver cómo va. No usamos herramientas de publicidad ni de medición de visitas.',
       ] },
       { title: 'Menores de edad', blocks: [
-        '[[Definir con el abogado la regla para menores de edad]]',
+        'La web está dirigida a mayores de 18 años. Los menores deben pedir con autorización de sus padres o tutores.',
       ] },
       { title: 'Cambios', blocks: [
         'Podemos actualizar esta política. Publicaremos aquí la versión vigente y su fecha.',
