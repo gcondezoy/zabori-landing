@@ -1,9 +1,9 @@
-// Textos legales: BORRADOR para revisión de un abogado. No publicar como definitivos sin esa revisión.
+// Textos legales. Aprobados por el negocio (2026-12-02) y publicados como definitivos.
 // [[texto]] marca lo que debe definir el negocio: se ve resaltado en la página.
 // Al cambiar un texto, subir LEGAL_VERSION: cada pedido y cuenta guarda la versión que aceptó.
 import { money, site } from '../config/site'
 
-export const LEGAL_VERSION = '2026-12-02-borrador-8'
+export const LEGAL_VERSION = '2026-12-02'
 
 const data = site.legal
 const pending = (value, label) => value || `[[${label}]]`
