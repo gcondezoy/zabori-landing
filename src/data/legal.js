@@ -3,7 +3,7 @@
 // Al cambiar un texto, subir LEGAL_VERSION: cada pedido y cuenta guarda la versión que aceptó.
 import { money, site } from '../config/site'
 
-export const LEGAL_VERSION = '2026-12-02-borrador-7'
+export const LEGAL_VERSION = '2026-12-02-borrador-8'
 
 const data = site.legal
 const pending = (value, label) => value || `[[${label}]]`
@@ -24,29 +24,31 @@ export const LEGAL_PAGES = {
       { title: 'Qué vendemos', blocks: [
         'Menús del día con entrada, segundo y bebida incluida, platos que armas a tu gusto y otros productos publicados en la carta.',
         'La carta cambia según el día. Las fotos son referenciales y la disponibilidad puede variar.',
-        'Si tienes una alergia o restricción alimentaria, avísanos antes de pedir. [[Definir qué información de alérgenos se entrega y cómo se atienden estos casos]]',
+        'Si tienes una alergia o restricción alimentaria, avísanos antes de pedir. Escríbenos por WhatsApp y te diremos qué ingredientes lleva cada plato. Cocinamos en un mismo espacio, así que no podemos garantizar que un plato esté libre de trazas de un alérgeno.',
       ] },
       { title: 'Cómo se hace un pedido', blocks: [
         'Eliges tus productos, escoges delivery o recojo, completas tus datos y confirmas. Te mostramos un código para seguir tu pedido.',
-        `Atendemos ${site.schedule}. [[Definir qué pasa con los pedidos hechos fuera de este horario]]`,
+        `Atendemos ${site.schedule}. Los pedidos son para el mismo día y solo mientras haya horarios disponibles.`,
       ] },
       { title: 'Precios', blocks: [
-        'Los precios están en soles y se muestran antes de confirmar. El total final incluye el táper elegido y, si corresponde, el delivery. [[Confirmar con el contador cómo se muestra el IGV]]',
+        'Los precios están en soles y se muestran antes de confirmar. El total final incluye el táper elegido y, si corresponde, el delivery. Los precios son finales: no se añade ningún impuesto al momento de pagar.',
       ] },
       { title: 'Delivery y recojo', blocks: [
         `El delivery cuesta ${money(site.deliveryFee)} y es gratis en pedidos desde ${money(site.freeDeliveryFrom)}.`,
-        'Revisa que tu dirección y celular estén correctos. [[Definir zona de reparto, tiempos estimados y qué pasa si nadie recibe el pedido]]',
+        'Revisa que tu dirección y celular estén correctos. El reparto lo hace nuestro equipo. Si tu dirección está fuera de nuestra zona, te avisaremos por WhatsApp y podrás recoger el pedido o recibir la devolución de tu pago. Procuramos entregar en el horario que elijas, aunque puede variar por el tráfico o la demanda. Si nadie recibe el pedido, intentaremos comunicarnos contigo; si no es posible, no se devuelve el pago porque la comida ya está preparada.',
         `El recojo es en: ${site.address}.`,
       ] },
       { title: 'Pagos', blocks: [
         'Con Yape o Plin, pagas con el QR que te mostramos y envías la captura por WhatsApp. Preparamos tu pedido cuando confirmamos el pago.',
       ] },
       { title: 'Cancelaciones, cambios y reembolsos', blocks: [
-        '[[Definir hasta cuándo se puede cancelar o cambiar un pedido]]',
-        '[[Definir qué pasa si un pedido llega incompleto o en mal estado, en qué plazo debe avisarse y cómo y cuándo se devuelve el dinero]]',
+        'Puedes cancelar o cambiar tu pedido escribiéndonos por WhatsApp antes de que empecemos a prepararlo. En ese caso te devolvemos lo pagado. Una vez en preparación, ya no se puede cancelar ni cambiar.',
+        'Si tu pedido llega incompleto, equivocado o en mal estado, avísanos por WhatsApp el mismo día, apenas lo recibas, con una foto. Según el caso, reponemos el producto o te devolvemos el dinero.',
+        'Si no podemos atender tu pedido, te devolvemos todo lo pagado.',
+        'Las devoluciones se hacen por Yape o Plin en un plazo máximo de 3 días hábiles. Esto no limita los derechos que te da la ley como consumidor.',
       ] },
       { title: 'Comprobantes de pago', blocks: [
-        '[[Definir con el contador cómo se solicita y se entrega la boleta o factura]]',
+        'Emitimos boleta de venta por tu compra. Te la entregamos con el pedido o te la enviamos por WhatsApp. No emitimos facturas.',
       ] },
       { title: 'Tu cuenta', blocks: [
         'Crear una cuenta es opcional. Cuida tu contraseña y mantén tus datos actualizados. Puedes pedir que eliminemos tu cuenta escribiéndonos.',
@@ -56,7 +58,7 @@ export const LEGAL_PAGES = {
       ] },
       { title: 'Cambios y ley aplicable', blocks: [
         'Podemos actualizar estas condiciones. Cada pedido se rige por la versión aceptada al hacerlo.',
-        'Se aplican las leyes del Perú. [[Confirmar con el abogado la redacción de esta cláusula]]',
+        'Se aplican las leyes del Perú, incluido el Código de Protección y Defensa del Consumidor.',
       ] },
     ],
   },
