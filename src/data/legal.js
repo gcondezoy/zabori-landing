@@ -3,7 +3,7 @@
 // Al cambiar un texto, subir LEGAL_VERSION: cada pedido y cuenta guarda la versión que aceptó.
 import { money, site } from '../config/site'
 
-export const LEGAL_VERSION = '2026-12-02-borrador-5'
+export const LEGAL_VERSION = '2026-12-02-borrador-6'
 
 const data = site.legal
 const pending = (value, label) => value || `[[${label}]]`
