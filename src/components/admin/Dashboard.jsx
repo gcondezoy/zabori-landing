@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { isOpen, isUnpaid } from '../../lib/admin'
+import { byDelivery, isOpen, isUnpaid } from '../../lib/admin'
 import { inRange, summarize, salesSeries, topItems, timeAgo } from '../../lib/stats'
 import { money } from '../../config/site'
 import { Kpi, RangeTabs, BarChart, RankBars, StatusPill, PayPill } from './ui'
@@ -12,7 +12,7 @@ export default function Dashboard({ orders, onOpen }) {
   const s = useMemo(() => summarize(list), [list])
   const series = useMemo(() => salesSeries(list, range), [list, range])
   const top = useMemo(() => topItems(list, 8), [list])
-  const open = (orders || []).filter(isOpen)
+  const open = (orders || []).filter(isOpen).sort(byDelivery) // primero lo que sale antes
   const byStatus = [['Por confirmar pago', open.filter(isUnpaid).length], ['Por entregar', open.filter((o) => !isUnpaid(o)).length]]
 
   if (!orders) return <p className="muted">Cargando…</p>

@@ -134,6 +134,14 @@ Máximo 10 dispositivos. El aviso no muestra nombre, celular ni dirección del c
 
 En el panel → **Horarios y stock** se cambia cuántos pedidos entran en cada rango y las unidades por día de cada segundo, entrada y shot. Hay que correr una vez `supabase/etapa-11-horarios-stock.sql`. El servidor valida el cupo y el stock al crear cada pedido; los rangos usan la hora de Lima y se cierran cuando termina su horario (`end_at` en la tabla `delivery_slots`).
 
+## Días cerrados y pausar hoy
+
+Hay que correr una vez `supabase/etapa-14-cerrar-dias.sql`. En el panel, **Pausar hoy** (Resumen y Pedidos, solo en horas de atención) deja de recibir pedidos hasta tocar **Volver a recibir**; los feriados se programan en Horarios y stock → **Días cerrados**. La base rechaza cualquier pedido de un día cerrado (disparador `orders_check_closed_trg`), y la web muestra el motivo y cuándo se vuelve a atender. No volver a correr sola la etapa 11: reemplaza `availability()` por la versión sin cierres.
+
+## Vista de cocina
+
+Panel → Pedidos → **Cocina**: suma por horario los platos, entradas, "Arma tu plato" y táperes de los pedidos de hoy **pagados y sin entregar**. La lista de "En curso" y "Por cobrar" va por hora de entrega y permite confirmar el pago o marcar la entrega sin abrir la ficha.
+
 # Cuentas: correo de confirmación y cambio de contraseña
 
 La web ya está lista: al registrarse muestra "Revisa tu correo" con botón para reenviar, el enlace del correo vuelve a la web con la cuenta abierta, y "¿Olvidaste tu contraseña?" envía un enlace para elegir una nueva. Falta configurar Supabase:

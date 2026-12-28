@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, ArrowDown, ForkKnife, PencilSimple, Plus, X } from '@phosphor-icons/react'
 import { useMenu } from '../../context/MenuContext'
 import { loadMenu, saveMenuItem, menuPrice } from '../../lib/menu'
-import { DAY_NAMES, DEFAULT_DRINK, loadDrinks, loadWeek, menuDay, saveDrink, saveWeekDay, weekDays } from '../../lib/week'
+import { DAY_NAMES, DEFAULT_DRINK, loadDrinks, loadWeek, saveDrink, saveWeekDay, weekDays } from '../../lib/week'
 import { inRange, unitsByName } from '../../lib/stats'
 import { ItemCard } from './MenuAdmin'
 
@@ -128,12 +128,12 @@ function DrinkBox({ day, value, onSave }) {
 
 // Menú semanal: segundos, entradas y bebida de cada día. Listas y orden se guardan al instante.
 export default function WeekAdmin({ orders }) {
-  const { reload } = useMenu()
+  const { reload, day: shownDay } = useMenu()
   const [items, setItems] = useState(null)
   const [unico, setUnico] = useState(0)
   const [week, setWeek] = useState({})
   const [drinks, setDrinks] = useState({})
-  const [day, setDay] = useState(() => menuDay().day)
+  const [day, setDay] = useState(shownDay.day)
   const [editing, setEditing] = useState(null)
   const [err, setErr] = useState('')
   const queue = useRef(Promise.resolve()) // los guardados van en orden aunque se hagan varios clics seguidos
@@ -157,7 +157,7 @@ export default function WeekAdmin({ orders }) {
 
   const ofCat = (cat) => items.filter((i) => i.cat === cat)
   const idsOf = (d, cat) => (week[d] || []).filter((id) => ofCat(cat).some((m) => m.id === id))
-  const live = menuDay().day === day
+  const live = shownDay.day === day
 
   const save = (d, next) => {
     setWeek((w) => ({ ...w, [d]: next }))

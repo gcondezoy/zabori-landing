@@ -14,15 +14,19 @@ export const DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 
 // Días de atención empezando por el lunes
 export const weekDays = () => [...site.openDays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
 
-// Día cuyo menú se muestra: hoy mientras se atiende; fuera de horario, el próximo día de atención
-export function menuDay(now = new Date()) {
+// ¿Se atiende ese día? closures = días cerrados desde el panel: [{ day: '2027-01-01' }]
+export const isOpenDate = (date, closures = []) => site.openDays.includes(date.getDay())
+  && !closures.some((c) => c.day === date.toLocaleDateString('en-CA'))
+
+// Día cuyo menú se muestra: hoy mientras se atiende; fuera de horario o cerrado, el próximo día de atención
+export function menuDay(closures = [], now = new Date()) {
   const h = now.getHours() + now.getMinutes() / 60
-  const today = site.openDays.includes(now.getDay()) && h < site.closeHour
+  const today = isOpenDate(now, closures) && h < site.closeHour
   const date = new Date(now)
   if (!today) {
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 60; i++) {
       date.setDate(date.getDate() + 1)
-      if (site.openDays.includes(date.getDay())) break
+      if (isOpenDate(date, closures)) break
     }
   }
   return { day: date.getDay(), date, today }

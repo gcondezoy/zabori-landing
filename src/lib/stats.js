@@ -1,4 +1,5 @@
 import { slotLabel } from './availability'
+import { byDelivery, isOpen, isUnpaid } from './admin'
 // Cálculos del panel a partir de la lista de pedidos normalizada (ver lib/admin.js).
 
 export const RANGES = [
@@ -80,6 +81,38 @@ export function topItems(orders, limit = 8) {
     m.revenue += (i.price || 0) * i.qty
   }))
   return Object.values(map).sort((a, b) => b.qty - a.qty).slice(0, limit)
+}
+
+// Lo que falta cocinar en un día, por horario: solo pedidos pagados y sin entregar.
+// { groups: [{ slot, orders, delivery, dishes, entradas, tapers, custom, notes }], total, unpaid }
+export function kitchen(orders, day) {
+  const today = orders.filter((o) => o.deliveryDate === day && isOpen(o))
+  const paid = today.filter((o) => !isUnpaid(o)).sort(byDelivery)
+  const slots = [...new Set(paid.map((o) => o.deliverySlot))]
+  const build = (list, slot) => {
+    const c = { dishes: {}, entradas: {}, tapers: {}, custom: {} }
+    const add = (kind, name, n) => { c[kind][name] = (c[kind][name] || 0) + n }
+    list.forEach((o) => o.items.forEach((i) => {
+      if (i.itemId === 'arma' || i.name === 'Arma tu plato') return add('custom', i.detail || 'Sin detalle', i.qty)
+      add('dishes', i.name, i.qty)
+      // El detalle de un menú es "Entrada: Sopa de casa · Táper de bagazo"
+      ;(i.detail || '').split(' · ').filter(Boolean).forEach((part) => {
+        if (part.startsWith('Entrada: ')) add('entradas', part.slice(9), i.qty)
+        else add('tapers', part, i.qty)
+      })
+    }))
+    const rows = (m) => Object.entries(m).map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name))
+    return {
+      slot, orders: list.length, delivery: list.filter((o) => o.mode === 'delivery').length,
+      dishes: rows(c.dishes), entradas: rows(c.entradas), tapers: rows(c.tapers), custom: rows(c.custom),
+      notes: list.filter((o) => o.notes).map((o) => ({ code: o.code, name: o.name, text: o.notes })),
+    }
+  }
+  return {
+    groups: slots.map((s) => build(paid.filter((o) => o.deliverySlot === s), s)),
+    total: build(paid, null),
+    unpaid: today.length - paid.length,
+  }
 }
 
 // Unidades vendidas por nombre de plato (para la pestaña Carta)

@@ -8,7 +8,8 @@ import { zaboriWhatsapp, rememberOrder } from '../lib/whatsapp'
 import { money, site } from '../config/site'
 import { LEGAL_VERSION } from '../data/legal'
 import { useExit } from '../lib/useExit'
-import { slotLabel } from '../lib/availability'
+import { closedToday, slotLabel } from '../lib/availability'
+import { nextOpenDay } from './TodayBadge'
 import { useMenu } from '../context/MenuContext'
 import AddressPicker from './AddressPicker'
 import PushOptIn from './PushOptIn'
@@ -27,12 +28,15 @@ const PAY_OPTIONS = [
 // Rangos de entrega: los llenos y los que ya pasaron se ven pero no se pueden elegir
 function SlotPicker({ mode, value, onChange, avail, onRetry }) {
   const anyOpen = avail.slots.some((s) => s.status === 'open')
+  const closed = closedToday(avail.closures)
   return (
     <fieldset className="slots">
       <legend>{mode === 'recojo' ? '¿A qué hora lo recoges?' : '¿A qué hora te lo llevamos?'}</legend>
       {avail.failed && !avail.slots.length ? (
         <p className="form-err" role="alert">No pudimos cargar los horarios. <button type="button" className="link" onClick={onRetry}>Reintentar</button></p>
-      ) : !avail.ready ? <p className="muted">Cargando horarios…</p> : (
+      ) : !avail.ready ? <p className="muted">Cargando horarios…</p> : closed ? (
+        <p className="slot-none" role="status">Hoy no estamos recibiendo pedidos{closed.reason && ` (${closed.reason})`}. Volvemos {nextOpenDay(avail.closures)}.</p>
+      ) : (
         <>
           <div className="slot-options">
             {avail.slots.map((s) => {

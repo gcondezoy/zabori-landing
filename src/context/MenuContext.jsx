@@ -16,13 +16,13 @@ export function MenuProvider({ children }) {
   const [day, setDay] = useState(() => menuDay())
   const [build, setBuild] = useState({ ...buildSeed, available: true })
   const [loading, setLoading] = useState(true)
-  const [avail, setAvail] = useState({ slots: [], stock: {}, ready: false, failed: false })
+  const [avail, setAvail] = useState({ slots: [], stock: {}, closures: [], ready: false, failed: false })
 
   // Cupos y stock del día: cambian con cada pedido, se consultan seguido pero solo con la pestaña a la vista
   const refreshAvail = useCallback(async () => {
     try {
       const a = await loadAvailability()
-      setAvail({ slots: a.slots || [], stock: a.stock || {}, ready: true, failed: false })
+      setAvail({ slots: a.slots || [], stock: a.stock || {}, closures: a.closures || [], ready: true, failed: false })
     } catch {
       setAvail((x) => ({ ...x, ready: true, failed: true }))
     }
@@ -53,16 +53,19 @@ export function MenuProvider({ children }) {
 
   useEffect(() => { reload() }, [reload])
 
-  // El menú cambia al volver a la pestaña, no mientras alguien está pidiendo (se le vaciaría el carrito)
+  // El menú cambia al volver a la pestaña o si el negocio cierra un día,
+  // no solo por la hora mientras alguien está pidiendo (se le vaciaría el carrito)
+  const closed = JSON.stringify(avail.closures)
   useEffect(() => {
     const check = () => {
       if (document.hidden) return
-      const next = menuDay()
+      const next = menuDay(JSON.parse(closed))
       setDay((d) => (d.date.toDateString() === next.date.toDateString() ? d : next))
     }
+    check()
     document.addEventListener('visibilitychange', check)
     return () => document.removeEventListener('visibilitychange', check)
-  }, [])
+  }, [closed])
 
   // items = carta del día: el carrito, el carrusel y "Volver a pedir" solo ven lo que hoy se puede pedir
   const items = useMemo(() => forDay(all, week, day.day), [all, week, day.day])

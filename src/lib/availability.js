@@ -6,8 +6,9 @@ import { todayLima } from './promos'
 
 const SLOTS_KEY = 'zabori-slots-v1'
 const ORDERS_KEY = 'zabori-orders'
+const CLOSED_KEY = 'zabori-closures-v1'
 const OPEN_DAYS = [1, 2, 3, 4, 5, 6]
-const SLOT_IDS = ['12:00-12:30', '12:30-13:00', '13:00-13:30', '13:30-14:00', '14:00-14:30', '14:30-15:00']
+export const SLOT_IDS = ['12:00-12:30', '12:30-13:00', '13:00-13:30', '13:30-14:00', '14:00-14:30', '14:30-15:00']
 
 const hhmm = (t) => {
   const [h, m] = t.split(':').map(Number)
@@ -28,7 +29,7 @@ const localSlots = () => {
   return SLOT_IDS.map((id) => ({ id, end: saved[id]?.end ?? id.slice(6), capacity: saved[id]?.capacity ?? 20, days: saved[id]?.days ?? OPEN_DAYS }))
 }
 
-const nowLima = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' }).format(new Date())
+export const nowLima = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' }).format(new Date())
 const dayLima = () => new Date(`${todayLima()}T12:00:00Z`).getUTCDay()
 
 async function localAvailability() {
@@ -48,15 +49,18 @@ async function localAvailability() {
     if (m.dailyStock != null) stock[m.id] = Math.max(m.dailyStock - (sold[m.id] || 0), 0)
   })
   const time = nowLima()
+  const closures = parse(CLOSED_KEY, []).filter((c) => c.day >= today)
+  const closed = closures.some((c) => c.day === today)
   const slots = localSlots().map((s) => {
     const n = taken[s.id] || 0
-    const status = !s.days.includes(dayLima()) ? 'closed' : s.end <= time ? 'past' : n >= s.capacity ? 'full' : 'open'
+    const status = closed || !s.days.includes(dayLima()) ? 'closed' : s.end <= time ? 'past' : n >= s.capacity ? 'full' : 'open'
     return { id: s.id, status }
   })
-  return { slots, stock, admin: { taken, sold } }
+  return { slots, stock, closures, admin: { taken, sold } }
 }
 
-// { slots: [{ id, status: 'open' | 'full' | 'past' | 'closed' }], stock: { idDelPlato: unidadesQueQuedan }, admin? }
+// { slots: [{ id, status: 'open' | 'full' | 'past' | 'closed' }], stock: { idDelPlato: unidadesQueQuedan },
+//   closures: [{ day: '2027-01-01', reason }] (días cerrados desde hoy), admin? }
 export async function loadAvailability() {
   if (supabaseConfigurado) {
     const { data, error } = await supabase.rpc('availability')
@@ -87,9 +91,34 @@ export async function saveSlotCapacity(id, capacity) {
   localStorage.setItem(SLOTS_KEY, JSON.stringify({ ...saved, [id]: { ...saved[id], capacity: n } }))
 }
 
+/* ---------- Días cerrados (feriados o cocina llena) ---------- */
+
+// Cierre de hoy, o undefined si hoy se atiende
+export const closedToday = (closures) => (closures || []).find((c) => c.day === todayLima())
+
+export async function closeDay(day, reason = '') {
+  const row = { day, reason: reason.trim().replace(/\.+$/, '').slice(0, 80) }
+  if (supabaseConfigurado) {
+    const { error } = await supabase.from('closures').upsert(row)
+    if (error) throw new Error('No se pudo cerrar el día. Revisa tu conexión y que el SQL de la etapa 14 esté ejecutado.')
+    return
+  }
+  localStorage.setItem(CLOSED_KEY, JSON.stringify([...parse(CLOSED_KEY, []).filter((c) => c.day !== day), row].sort((a, b) => a.day.localeCompare(b.day))))
+}
+
+export async function reopenDay(day) {
+  if (supabaseConfigurado) {
+    const { error } = await supabase.from('closures').delete().eq('day', day)
+    if (error) throw new Error('No se pudo reabrir el día. Revisa tu conexión.')
+    return
+  }
+  localStorage.setItem(CLOSED_KEY, JSON.stringify(parse(CLOSED_KEY, []).filter((c) => c.day !== day)))
+}
+
 // Modo demo: las mismas reglas que create_order en el servidor
 export async function assertAvailable(slotId, lines) {
-  const { slots, stock } = await localAvailability()
+  const { slots, stock, closures } = await localAvailability()
+  if (closedToday(closures)) throw new Error('Hoy no estamos recibiendo pedidos.')
   const slot = slots.find((s) => s.id === slotId)
   if (!slot) throw new Error('Elige tu horario de entrega')
   if (slot.status === 'full') throw new Error('Ese horario ya se llenó. Elige otro.')

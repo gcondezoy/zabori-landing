@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useMenu } from '../../context/MenuContext'
 import { loadMenu, saveItemStock } from '../../lib/menu'
+import { ClosuresCard } from './Closures'
 import { loadAvailability, loadSlotCapacities, saveSlotCapacity, slotLabel } from '../../lib/availability'
 
 const SLOT_STATE = { open: 'Abierto', full: 'Lleno', past: 'Ya pasó', closed: 'Hoy no se atiende' }
@@ -81,6 +82,7 @@ export default function CuposAdmin({ orders }) {
       {err && <p className="form-err" role="alert">{err}</p>}
       {!data ? !err && <p className="muted">Cargando…</p> : (
         <>
+          <ClosuresCard onSaved={fetchAll} />
           <div className="panel-card cu-group">
             <h3 className="card-title">Rangos de entrega</h3>
             <p className="muted bo-help">Cuántos pedidos recibes en cada rango. Se bloquea solo al llenarse y cuando termina su horario. Con 0 queda cerrado.</p>

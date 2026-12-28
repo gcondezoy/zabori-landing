@@ -16,6 +16,7 @@ import PromosAdmin from './PromosAdmin'
 import CuposAdmin from './CuposAdmin'
 import ReclamosAdmin from './ReclamosAdmin'
 import AdminPush from './AdminPush'
+import { TodaySwitch } from './Closures'
 import { onAdminPush } from '../../lib/push'
 import { pendingComplaints } from '../../lib/complaints'
 
@@ -225,16 +226,8 @@ export default function AdminApp() {
           </div>
         )}
 
-        {supabaseConfigurado && data.history !== 'all' && ['resumen', 'pedidos', 'clientes'].includes(section) && (
-          <div className="history-bar">
-            <span>Se muestran los pedidos de los últimos {RECENT_DAYS} días. Para ver "Todo", buscar pedidos antiguos o exportarlos, carga el historial.</span>
-            <button className="btn ghost small" disabled={data.history === 'loading'} onClick={data.loadHistory}>
-              {data.history === 'loading' ? 'Cargando…' : 'Cargar todo el historial'}
-            </button>
-          </div>
-        )}
-
-        {['resumen', 'pedidos'].includes(section) && <AdminPush />}
+        {['resumen', 'pedidos'].includes(section) && <TodaySwitch orders={data.orders} />}
+        {['resumen', 'pedidos'].includes(section) && <AdminPush key={section} quiet={section === 'pedidos'} />}
         {section === 'resumen' && <Dashboard orders={data.orders} onOpen={openOrder} />}
         {section === 'pedidos' && (
           <Orders orders={data.orders} refresh={data.refresh} focusCode={focusCode} onFocusDone={() => setFocusCode(null)} />
@@ -246,6 +239,14 @@ export default function AdminApp() {
         {section === 'carta' && <MenuAdmin orders={data.orders} />}
         {section === 'promos' && <PromosAdmin />}
         {section === 'reclamos' && <ReclamosAdmin onChange={refreshClaims} />}
+        {supabaseConfigurado && data.history !== 'all' && ['resumen', 'pedidos', 'clientes'].includes(section) && (
+          <div className="history-bar">
+            <span>Se muestran los pedidos de los últimos {RECENT_DAYS} días. Para ver "Todo", buscar pedidos antiguos o exportarlos, carga el historial.</span>
+            <button className="btn ghost small" disabled={data.history === 'loading'} onClick={data.loadHistory}>
+              {data.history === 'loading' ? 'Cargando…' : 'Cargar todo el historial'}
+            </button>
+          </div>
+        )}
         <p className="muted small-note">Se actualiza solo cada {POLL_MS / 1000} s.</p>
       </main>
     </div>

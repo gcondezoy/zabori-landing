@@ -3,7 +3,8 @@ import { BellRinging, CheckCircle } from '@phosphor-icons/react'
 import { adminPushState, enableAdminPush, disableAdminPush, testAdminPush } from '../../lib/push'
 
 // Activa en este celular o computadora el aviso de pedidos nuevos (llega con el panel cerrado)
-export default function AdminPush() {
+// quiet: solo aparece si falta activarlo (en Pedidos no quita espacio a la lista)
+export default function AdminPush({ quiet }) {
   const [info, setInfo] = useState(null)
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null) // { ok, text }
@@ -26,7 +27,7 @@ export default function AdminPush() {
     }
   }
 
-  if (!info || info.state === 'off') return null
+  if (!info || info.state === 'off' || (quiet && info.state === 'done' && !msg)) return null
   const { state, devices } = info
   const others = devices - (state === 'done' ? 1 : 0)
 

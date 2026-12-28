@@ -1,6 +1,7 @@
 // Pedidos de ejemplo para mostrar el panel en modo demo (solo se guardan en este navegador).
 import { site } from '../config/site'
 import { buildSeed } from '../data/build'
+import { SLOT_IDS } from './availability'
 
 const KEY = 'zabori-orders'
 
@@ -82,6 +83,7 @@ export function seedDemoOrders(menu, days = 14) {
         subtotal, fee, total: subtotal + fee, status, payment,
         paymentMethod: pick(['yape', 'yape', 'plin', 'tarjeta']),
         paymentRef: payment === 'pagado' ? 'manual' : null,
+        deliveryDate: t.toLocaleDateString('en-CA'), deliverySlot: SLOT_IDS[d === 0 ? k % 3 : Math.floor(Math.random() * SLOT_IDS.length)],
         createdAt: t.toISOString(), history, items,
       })
     }

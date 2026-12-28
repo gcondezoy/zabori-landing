@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
-import { MagnifyingGlass, DownloadSimple, Motorcycle, Storefront } from '@phosphor-icons/react'
-import { STATUS, PAYMENT, isOpen, isUnpaid } from '../../lib/admin'
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { MagnifyingGlass, DownloadSimple, FunnelSimple, Motorcycle, Storefront, WhatsappLogo } from '@phosphor-icons/react'
+import { STATUS, PAYMENT, byDelivery, dueDay, isOpen, isUnpaid, updateOrder, whatsappLink } from '../../lib/admin'
+import { notifyOrder } from '../../lib/push'
+import { todayLima } from '../../lib/promos'
 import { inRange, ordersCSV, download, timeAgo } from '../../lib/stats'
 import { money } from '../../config/site'
 import { slotLabel } from '../../lib/availability'
 import { RangeTabs, StatusPill, PayPill } from './ui'
 import OrderDetail from './OrderDetail'
+import Kitchen from './Kitchen'
 
 const VIEWS = [
   { id: 'activos', label: 'En curso', test: isOpen },
@@ -14,6 +17,14 @@ const VIEWS = [
   { id: 'cancelados', label: 'Cancelados', test: (o) => o.status === 'cancelado' },
   { id: 'todos', label: 'Todos', test: () => true },
 ]
+
+// Las vistas de trabajo se ordenan y agrupan por hora de entrega; las demás, por lo más reciente
+const GROUPED = ['activos', 'cobrar']
+const groupTitle = (o) => {
+  const day = dueDay(o)
+  const slot = o.deliverySlot ? slotLabel(o.deliverySlot) : 'Sin horario'
+  return day === todayLima() ? slot : `${new Date(`${day}T12:00:00`).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${slot}`
+}
 
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
@@ -24,6 +35,10 @@ export default function Orders({ orders, refresh, focusCode, onFocusDone }) {
   const [mode, setMode] = useState('todos')
   const [slot, setSlot] = useState('todos')
   const [openCode, setOpenCode] = useState(null)
+  const [mainView, setMainView] = useState('lista') // 'lista' | 'cocina'
+  const [filters, setFilters] = useState(false) // en celular los filtros están plegados
+  const [busyCode, setBusyCode] = useState(null)
+  const [notice, setNotice] = useState(null) // { ok, text, link } tras un cambio hecho desde la lista
 
   // Llegar desde Resumen o Clientes con un pedido concreto
   useEffect(() => {
@@ -36,8 +51,37 @@ export default function Orders({ orders, refresh, focusCode, onFocusDone }) {
     && (!q || norm(`${o.code} ${o.name} ${o.phone} ${o.address}`).includes(norm(q)))), [orders, range, mode, slot, q])
   const slotList = useMemo(() => [...new Set((orders || []).map((o) => o.deliverySlot).filter(Boolean))].sort(), [orders])
 
-  const shown = base.filter(VIEWS.find((v) => v.id === view).test)
+  const grouped = GROUPED.includes(view)
+  const list = base.filter(VIEWS.find((v) => v.id === view).test)
+  const shown = grouped ? list.sort(byDelivery) : list
+  const perGroup = {}
+  if (grouped) shown.forEach((o) => { const t = groupTitle(o); perGroup[t] = (perGroup[t] || 0) + 1 })
+  const filtering = q || mode !== 'todos' || slot !== 'todos' || range !== 'todo'
   const current = (orders || []).find((o) => o.code === openCode)
+
+  // Confirmar el pago o marcar la entrega sin abrir la ficha
+  const advance = async (o) => {
+    const unpaid = isUnpaid(o)
+    const wallet = { yape: 'Yape', plin: 'Plin' }[o.method]
+    if (!window.confirm(unpaid
+      ? `¿Ya recibiste ${money(o.total)}${wallet ? ` por ${wallet}` : ''} de ${o.name}?`
+      : `¿Entregaste el pedido ${o.code} de ${o.name}?`)) return
+    setBusyCode(o.code); setNotice(null)
+    try {
+      await updateOrder(o, unpaid ? { payment: 'pagado' } : { status: 'entregado' })
+      const result = await notifyOrder(o.code, unpaid ? 'payment' : 'status')
+      await refresh()
+      setNotice({
+        ok: true,
+        text: `${unpaid ? 'Pago confirmado' : 'Entregado'}: ${o.code} de ${o.name}.${result?.sent > 0 ? ' Le avisamos al cliente.' : ''}`,
+        link: !unpaid && !(result?.sent > 0) ? whatsappLink({ ...o, status: 'entregado' }) : null,
+      })
+    } catch (e) {
+      setNotice({ ok: false, text: e.message })
+    } finally {
+      setBusyCode(null)
+    }
+  }
 
   const exportCSV = () => {
     const d = new Date().toISOString().slice(0, 10)
@@ -47,67 +91,103 @@ export default function Orders({ orders, refresh, focusCode, onFocusDone }) {
   if (!orders) return <p className="muted">Cargando…</p>
 
   return (
-    <section>
+    <section className={`orders-panel${filters ? ' filters-open' : ''}`}>
       <div className="section-head">
         <h2>Pedidos</h2>
-        <RangeTabs value={range} onChange={setRange} />
-      </div>
-
-      <div className="toolbar">
-        <label className="search">
-          <MagnifyingGlass size={18} aria-hidden="true" />
-          <input type="search" placeholder="Buscar por código, nombre, celular o dirección" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar pedidos" />
-        </label>
-        <select value={mode} onChange={(e) => setMode(e.target.value)} aria-label="Modalidad">
-          <option value="todos">Delivery y recojo</option>
-          <option value="delivery">Solo delivery</option>
-          <option value="recojo">Solo recojo</option>
-        </select>
-        {slotList.length > 0 && (
-          <select value={slot} onChange={(e) => setSlot(e.target.value)} aria-label="Horario de entrega">
-            <option value="todos">Todos los horarios</option>
-            {slotList.map((s) => <option key={s} value={s}>{slotLabel(s)}</option>)}
-          </select>
-        )}
-        <button className="btn ghost small" onClick={exportCSV} disabled={!shown.length}>
-          <DownloadSimple size={16} weight="bold" /> Exportar a Excel
-        </button>
-      </div>
-
-      <div className="tabs">
-        {VIEWS.map((v) => (
-          <button key={v.id} className={view === v.id ? 'tab on' : 'tab'} onClick={() => setView(v.id)}>
-            {v.label} ({base.filter(v.test).length})
-          </button>
-        ))}
-      </div>
-
-      {shown.length === 0 ? <p className="muted empty-box">No hay pedidos con estos filtros.</p> : (
-        <div className="table-wrap">
-          <table className="otable">
-            <thead>
-              <tr><th>Pedido</th><th>Cliente</th><th>Modalidad</th><th>Entrega</th><th>Detalle</th><th className="num">Total</th><th>Pago</th><th>Estado</th></tr>
-            </thead>
-            <tbody>
-              {shown.map((o) => (
-                <tr key={o.code} onClick={() => setOpenCode(o.code)} tabIndex={0}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpenCode(o.code))}
-                  className={o.status === 'cancelado' ? 'dim' : ''} aria-label={`Abrir pedido ${o.code}`}>
-                  <td data-label="Pedido"><b>{o.code}</b><span className="sub">{timeAgo(o.createdAt)}</span></td>
-                  <td data-label="Cliente">{o.name}<span className="sub">{o.phone}</span></td>
-                  <td data-label="Modalidad">
-                    <span className="mode">{o.mode === 'delivery' ? <><Motorcycle size={16} /> Delivery</> : <><Storefront size={16} /> Recojo</>}</span>
-                  </td>
-                  <td data-label="Entrega" className="slot-cell">{o.deliverySlot ? slotLabel(o.deliverySlot) : '—'}</td>
-                  <td data-label="Detalle" className="items-cell">{o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</td>
-                  <td data-label="Total" className="num"><b>{money(o.total)}</b></td>
-                  <td data-label="Pago"><PayPill payment={o.payment} method={o.method} /></td>
-                  <td data-label="Estado"><StatusPill status={o.status} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="seg-tabs" role="group" aria-label="Vista">
+          {[['lista', 'Lista'], ['cocina', 'Cocina']].map(([id, label]) => (
+            <button key={id} className={mainView === id ? 'on' : ''} aria-pressed={mainView === id} onClick={() => setMainView(id)}>{label}</button>
+          ))}
         </div>
+      </div>
+
+      {mainView === 'cocina' ? <Kitchen orders={orders} onUnpaid={() => { setMainView('lista'); setView('cobrar') }} /> : (
+        <>
+          <button className="o-filter-btn" aria-expanded={filters} onClick={() => setFilters((v) => !v)}>
+            <FunnelSimple size={18} weight="bold" /> Buscar y filtrar{filtering ? ' (activo)' : ''}
+          </button>
+          <div className="toolbar">
+            <label className="search">
+              <MagnifyingGlass size={18} aria-hidden="true" />
+              <input type="search" placeholder="Buscar por código, nombre, celular o dirección" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar pedidos" />
+            </label>
+            <RangeTabs value={range} onChange={setRange} />
+            <select value={mode} onChange={(e) => setMode(e.target.value)} aria-label="Modalidad">
+              <option value="todos">Delivery y recojo</option>
+              <option value="delivery">Solo delivery</option>
+              <option value="recojo">Solo recojo</option>
+            </select>
+            {slotList.length > 0 && (
+              <select value={slot} onChange={(e) => setSlot(e.target.value)} aria-label="Horario de entrega">
+                <option value="todos">Todos los horarios</option>
+                {slotList.map((s) => <option key={s} value={s}>{slotLabel(s)}</option>)}
+              </select>
+            )}
+            <button className="btn ghost small" onClick={exportCSV} disabled={!shown.length}>
+              <DownloadSimple size={16} weight="bold" /> Exportar a Excel
+            </button>
+          </div>
+
+          <div className="tabs">
+            {VIEWS.map((v) => (
+              <button key={v.id} className={view === v.id ? 'tab on' : 'tab'} onClick={() => setView(v.id)}>
+                {v.label} ({base.filter(v.test).length})
+              </button>
+            ))}
+          </div>
+
+          {notice && (
+            <p className={`o-notice${notice.ok ? '' : ' bad'}`} role={notice.ok ? 'status' : 'alert'}>
+              {notice.text}
+              {notice.link && <a href={notice.link} target="_blank" rel="noreferrer"><WhatsappLogo size={16} weight="fill" /> Avisar por WhatsApp</a>}
+            </p>
+          )}
+
+          {shown.length === 0 ? <p className="muted empty-box">No hay pedidos con estos filtros.</p> : (
+            <div className="table-wrap">
+              <table className="otable">
+                <thead>
+                  <tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Detalle</th><th className="num">Total</th><th>Estado</th><th><span className="sr-only">Acción</span></th></tr>
+                </thead>
+                <tbody>
+                  {shown.map((o, k) => {
+                    const title = grouped ? groupTitle(o) : ''
+                    const first = grouped && (k === 0 || groupTitle(shown[k - 1]) !== title)
+                    return (
+                      <Fragment key={o.code}>
+                        {first && <tr className="o-group"><th colSpan={7} scope="rowgroup">{title} <span>{perGroup[title]} pedido{perGroup[title] === 1 ? '' : 's'}</span></th></tr>}
+                        <tr onClick={() => setOpenCode(o.code)} tabIndex={0}
+                          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpenCode(o.code))}
+                          className={`o-row${o.status === 'cancelado' ? ' dim' : ''}`} aria-label={`Abrir pedido ${o.code}`}>
+                          <td className="c-code"><b>{o.code}</b><span className="sub">{timeAgo(o.createdAt)}</span></td>
+                          <td className="c-client">{o.name}<span className="sub">{o.phone}</span></td>
+                          <td className="c-del">
+                            <span className="mode">{o.mode === 'delivery' ? <><Motorcycle size={16} /> Delivery</> : <><Storefront size={16} /> Recojo</>}</span>
+                            {!grouped && o.deliverySlot && <span className="sub">{slotLabel(o.deliverySlot)}</span>}
+                          </td>
+                          <td className="c-items">
+                            {o.items.map((i, n) => <span key={n} className="o-item">{i.qty}× {i.name}{i.detail && <small>{i.detail}</small>}</span>)}
+                            {o.notes && <em>“{o.notes}”</em>}
+                          </td>
+                          <td className="c-total num"><b>{money(o.total)}</b></td>
+                          <td className="c-state"><PayPill payment={o.payment} method={o.method} />{!isOpen(o) && <StatusPill status={o.status} />}</td>
+                          <td className="c-act" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                            {(isUnpaid(o) || isOpen(o)) && (
+                              <button className={`btn small ${isUnpaid(o) ? 'primary' : 'ghost'}`} disabled={!!busyCode} onClick={() => advance(o)}
+                                aria-label={`${isUnpaid(o) ? 'Confirmar pago' : 'Marcar entregado'}: ${o.code}`}>
+                                {busyCode === o.code ? 'Guardando…' : isUnpaid(o) ? 'Confirmar pago' : 'Marcar entregado'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      </Fragment>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
 
       {current && <OrderDetail order={current} onClose={() => setOpenCode(null)} refresh={refresh} />}

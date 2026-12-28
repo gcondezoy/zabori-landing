@@ -289,7 +289,6 @@ h2 { font-size: clamp(1.9rem, 3.8vw, 2.8rem); font-weight: 900; }
 .otable tr.dim { opacity: .6; }
 .otable .sub, .c-row .sub { display: block; font-size: .8rem; color: var(--muted); }
 .otable .num, .d-items .num { text-align: right; white-space: nowrap; }
-.items-cell { max-width: 280px; color: var(--muted); }
 .mode { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 
 /* Ficha del pedido */
@@ -419,12 +418,6 @@ h2 { font-size: clamp(1.9rem, 3.8vw, 2.8rem); font-weight: 900; }
   .side nav button.on span { display: inline; }
   .side-foot { margin: 0 0 0 auto; padding: 0; }
   .admin-main { padding: 18px 16px 40px; }
-  .otable thead { display: none; }
-  .otable, .otable tbody, .otable tr, .otable td { display: block; }
-  .otable tr { padding: 10px 14px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
-  .otable td { border: 0; padding: 0; }
-  .otable td[data-label="Detalle"], .otable td[data-label="Modalidad"] { grid-column: 1 / -1; }
-  .otable .num { text-align: left; }
   .c-row { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)) 20px; }
   .hide-sm { display: none; }
   .m-card { grid-template-columns: 6px 1fr; padding-right: 14px; }
@@ -444,7 +437,6 @@ h2 { font-size: clamp(1.9rem, 3.8vw, 2.8rem); font-weight: 900; }
 .card-img { color: rgba(255, 253, 245, .9); }
 @media (max-width: 800px) { .hero { border-radius: 0 0 32px 32px; padding-bottom: 56px; } }
 .otable td:first-child b { white-space: nowrap; }
-@media (max-width: 1180px) and (min-width: 861px) { .otable th:nth-child(3), .otable td:nth-child(3) { display: none; } }
 @media (max-width: 860px) {
   .side-brand { display: none; }
   .side-foot button span { display: none; }
@@ -1510,7 +1502,6 @@ html { overflow-x: clip; }
   .cu-input { grid-column: 1; grid-row: 3; }
   .cu-row .btn { grid-column: 2; grid-row: 2 / span 2; align-self: end; }
 }
-.slot-cell { font-size: .84rem; white-space: nowrap; }
 .d-slot { display: block; margin-top: 2px; font-size: .9rem; font-weight: 700; color: var(--red); }
 
 /* Los tres botones de la portada caben en una fila también en pantallas muy angostas */
@@ -1653,3 +1644,87 @@ html { overflow-x: clip; }
 .ap-actions { flex: none; display: flex; align-items: center; gap: 12px; }
 .ap .link { color: inherit; }
 @media (max-width: 600px) { .ap { flex-wrap: wrap; align-items: flex-start; } .ap-text { flex-basis: calc(100% - 40px); } .ap-actions { width: 100%; } .ap-actions .btn { flex: 1; } }
+
+/* Panel: lista de pedidos por hora de entrega */
+.otable .o-group, .otable .o-group:hover { cursor: default; background: #eef4f2; }
+.otable .o-group th { padding: 9px 14px; background: #eef4f2; color: var(--red); font-size: .95rem; font-weight: 800; text-transform: none; letter-spacing: 0; }
+.otable .o-group span { margin-left: 6px; color: var(--muted); font-size: .82rem; font-weight: 600; }
+.c-items { max-width: 320px; }
+.c-items .o-item { display: block; }
+.c-items .o-item + .o-item { margin-top: 5px; }
+.c-items small { display: block; color: var(--muted); font-size: .82rem; line-height: 1.35; }
+.c-items em { display: block; margin-top: 5px; font-size: .85rem; color: #8a4b00; }
+.c-state .pill + .pill { margin-left: 4px; }
+.c-act { text-align: right; }
+.c-act .btn { white-space: nowrap; }
+.o-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 14px; padding: 11px 14px; border-radius: 12px; background: #dcf3e3; color: #145c2e; font-weight: 600; font-size: .92rem; }
+.o-notice.bad { background: #fbe3df; color: #8a1f12; }
+.o-notice a { display: inline-flex; align-items: center; gap: 6px; color: inherit; font-weight: 700; }
+.o-filter-btn { display: none; }
+.orders-panel .tabs { margin: 18px 0; }
+@media (max-width: 860px) {
+  .o-filter-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--red); font-weight: 700; }
+  .orders-panel .toolbar { display: none; }
+  .orders-panel.filters-open .toolbar { display: flex; margin-top: 6px; }
+  .orders-panel .section-head { margin-bottom: 6px; }
+  .orders-panel .tabs { flex-wrap: nowrap; overflow-x: auto; margin: 6px -16px 14px; padding: 2px 16px; scrollbar-width: none; }
+  .orders-panel .tabs .tab { flex: none; }
+}
+
+/* Tarjetas en vez de tabla cuando las columnas no caben */
+@media (max-width: 1240px) {
+  .otable thead { display: none; }
+  .otable, .otable tbody, .otable tr, .otable td { display: block; }
+  .otable .o-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px; border-bottom: 1px solid var(--line);
+    grid-template-areas: "client total" "del code" "items items" "state act"; align-items: center; }
+  .otable td { border: 0; padding: 0; }
+  .otable .c-code { grid-area: code; text-align: right; font-size: .82rem; }
+  .otable .c-code .sub { display: inline; margin-left: 6px; }
+  .otable .c-client { grid-area: client; font-weight: 700; }
+  .otable .c-client .sub { display: none; }
+  .otable .c-del { grid-area: del; }
+  .otable .c-items { grid-area: items; max-width: none; padding: 4px 0; }
+  .otable .c-total { grid-area: total; }
+  .otable .c-state { grid-area: state; }
+  .otable .c-act { grid-area: act; }
+  .otable .o-group th { display: block; }
+}
+
+/* Panel: vista de cocina, pensada para leerse de lejos */
+.k-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+.k-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.k-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 12px 16px; background: var(--red); color: #fff; }
+.k-card header h3 { margin: 0; color: var(--yellow); font-size: 1.2rem; }
+.k-card header p { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; margin: 0; font-size: .88rem; }
+.k-card header p span { display: inline-flex; align-items: center; gap: 5px; }
+.k-late { padding: 3px 10px; border-radius: 999px; background: #fbe3df; color: #8a1f12; font-size: .76rem; font-weight: 700; }
+.k-block { padding: 12px 16px; border-top: 1px solid #f1ecdc; }
+.k-block h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: .85rem; color: var(--muted); }
+.k-block ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.k-block li { display: grid; grid-template-columns: 2.2ch minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: 1.05rem; }
+.k-block li b { font-size: 1.35rem; text-align: right; color: var(--red); font-variant-numeric: tabular-nums; }
+.k-notes { background: #fff3cf; }
+.k-notes h4 { color: #6b3d00; }
+.k-notes p { margin: 0 0 4px; font-size: .95rem; }
+.k-unpaid { display: flex; align-items: center; gap: 8px; width: 100%; margin: 12px 0 16px; padding: 11px 14px; border: 0; border-radius: 12px; background: #fbe3df; color: #8a1f12; font-weight: 600; text-align: left; }
+.k-unpaid svg { flex: none; }
+
+/* Panel: pausar hoy y días cerrados */
+.today-sw { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 14px; }
+.today-sw > span:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.today-sw i { width: 10px; height: 10px; border-radius: 50%; background: #2a9d55; }
+.today-sw small { width: 100%; }
+.today-sw.off { padding: 12px 14px; border-radius: 14px; background: #fbe3df; color: #8a1f12; }
+.today-sw.off i { background: #c0341f; }
+.today-sw .btn { display: inline-flex; align-items: center; gap: 6px; }
+.cl-list { margin: 10px 0 0; padding: 0; list-style: none; }
+.cl-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #f1ecdc; }
+.cl-list li > svg { flex: none; color: #c0341f; }
+.cl-list span { flex: 1; min-width: 0; }
+.cl-list b::first-letter { text-transform: uppercase; }
+.cl-list b { display: block; }
+.cl-list small { color: var(--muted); overflow-wrap: anywhere; }
+.cl-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 12px; }
+.cl-form label { display: grid; gap: 4px; font-size: .82rem; font-weight: 700; color: var(--muted); }
+.cl-form label:nth-child(2) { flex: 1 1 220px; }
+.cl-form input { width: 100%; padding: 9px 11px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
