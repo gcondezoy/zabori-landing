@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus, Trash, X } from '@phosphor-icons/react'
 import { useMenu } from '../../context/MenuContext'
+import { LoadState } from './ui'
 import { loadBuild, saveBuildOption, saveBasePrice, deleteBuildOption, hasSizes } from '../../lib/build'
 import { inRange } from '../../lib/stats'
 import { PhotoField } from './MenuAdmin'
@@ -139,17 +140,20 @@ export default function BuildAdmin({ orders }) {
   const [base, setBase] = useState('')
   const [savedBase, setSavedBase] = useState(false)
 
+  const [loadErr, setLoadErr] = useState('')
+
   const refresh = useCallback(async () => {
     const b = await loadBuild({ includeInactive: true })
     setBuild(b)
     setBase(String(b.basePrice))
     await reload() // la web pública se actualiza al instante
   }, [reload])
-  useEffect(() => { refresh() }, [refresh])
+  const start = useCallback(() => { setLoadErr(''); refresh().catch((e) => setLoadErr(e.message)) }, [refresh])
+  useEffect(() => { start() }, [start])
 
   const uses = useMemo(() => optionCounts(orders || []), [orders])
 
-  if (!build) return <section><h2>Arma tu plato</h2><p className="muted">Cargando…</p></section>
+  if (!build) return <section><h2>Arma tu plato</h2><LoadState err={loadErr} onRetry={start} /></section>
 
   const saveBase = async () => {
     await saveBasePrice(base)

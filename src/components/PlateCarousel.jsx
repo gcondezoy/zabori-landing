@@ -13,7 +13,7 @@ const reducedMotion = () => {
 
 // Plato giratorio de la portada: recorre los menús del día que tienen foto
 export default function PlateCarousel() {
-  const { items } = useMenu()
+  const { items, status } = useMenu()
   const { requestAdd, room } = useCart()
   const slides = items.filter((i) => i.cat === 'menu' && i.img)
   const list = slides.length ? slides : FALLBACK
@@ -53,6 +53,15 @@ export default function PlateCarousel() {
 
   // Abre la elección de táper; el check verde se muestra al confirmar en esa ventana
   const addCurrent = () => requestAdd(current)
+
+  if (status !== 'ready') {
+    return (
+      <div className="carousel" aria-hidden="true">
+        <div className="plate-wrap"><div className="plate plate-wait" /></div>
+        <div className="plate-label plate-label-wait"><span className="pl-text"><small>Menú del día</small><strong>&nbsp;</strong></span><span className="pl-add" /></div>
+      </div>
+    )
+  }
 
   return (
     <div className="carousel" role="region" aria-roledescription="carrusel" aria-label="Menús del día"

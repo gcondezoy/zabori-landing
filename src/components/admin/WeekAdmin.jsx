@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, ArrowDown, ForkKnife, PencilSimple, Plus, X } from '@phosphor-icons/react'
 import { useMenu } from '../../context/MenuContext'
-import { loadMenu, saveMenuItem, menuPrice } from '../../lib/menu'
+import { deleteMenuItem, loadMenu, saveMenuItem, menuPrice } from '../../lib/menu'
 import { DAY_NAMES, DEFAULT_DRINK, loadDrinks, loadWeek, saveDrink, saveWeekDay, weekDays } from '../../lib/week'
 import { inRange, unitsByName } from '../../lib/stats'
 import { ItemCard } from './MenuAdmin'
+import { LoadState } from './ui'
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
+const plain = (s) => (s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ')
 
 const LISTS = {
   menu: {
@@ -20,7 +22,7 @@ const LISTS = {
 }
 
 // Una lista del día (segundos o entradas): orden, quitar, agregar y crear
-function DayList({ cat, day, ids, options, unico, sold, editing, setEditing, onChange, onCreate, onSaved }) {
+function DayList({ cat, day, ids, options, unico, sold, editing, setEditing, onChange, onCreate, onSaved, otherDays, saveOnly }) {
   const t = LISTS[cat]
   const [draft, setDraft] = useState({ name: '', desc: '' })
   const dayName = DAY_NAMES[day]
@@ -71,7 +73,7 @@ function DayList({ cat, day, ids, options, unico, sold, editing, setEditing, onC
                   {editing === id && (
                     <ItemCard key={JSON.stringify(m)} item={m} unico={unico}
                       sold={{ d7: sold.d7[m.name] || 0, d30: sold.d30[m.name] || 0 }}
-                      onSaved={onSaved} />
+                      scope={{ day: dayName, others: otherDays(id), saveOnly: (f) => saveOnly(m, f) }} onSaved={onSaved} />
                   )}
                 </li>
               )
@@ -136,24 +138,26 @@ export default function WeekAdmin({ orders }) {
   const [day, setDay] = useState(shownDay.day)
   const [editing, setEditing] = useState(null)
   const [err, setErr] = useState('')
+  const [loadErr, setLoadErr] = useState('')
   const queue = useRef(Promise.resolve()) // los guardados van en orden aunque se hagan varios clics seguidos
 
   const refresh = useCallback(async () => {
     const [all, w, d] = await Promise.all([loadMenu({ includeInactive: true }), loadWeek(), loadDrinks()])
     setItems(all.filter((i) => i.cat === 'menu' || i.cat === 'entrada'))
     setUnico(menuPrice(all))
-    setWeek(w || {})
+    setWeek(w)
     setDrinks(d)
     await reload() // la web pública muestra los cambios al instante
   }, [reload])
-  useEffect(() => { refresh() }, [refresh])
+  const start = useCallback(() => { setLoadErr(''); refresh().catch((e) => setLoadErr(e.message)) }, [refresh])
+  useEffect(() => { start() }, [start])
 
   const sold = useMemo(() => {
     const all = orders || []
     return { d7: unitsByName(all.filter((o) => inRange(o, '7d'))), d30: unitsByName(all.filter((o) => inRange(o, '30d'))) }
   }, [orders])
 
-  if (!items) return <section><h2>Menú semanal</h2><p className="muted">Cargando…</p></section>
+  if (!items) return <section><h2>Menú semanal</h2><LoadState err={loadErr} onRetry={start} /></section>
 
   const ofCat = (cat) => items.filter((i) => i.cat === cat)
   const idsOf = (d, cat) => (week[d] || []).filter((id) => ofCat(cat).some((m) => m.id === id))
@@ -165,19 +169,45 @@ export default function WeekAdmin({ orders }) {
     queue.current = queue.current
       .then(() => saveWeekDay(d, next))
       .then(reload)
-      .catch((e) => { setErr(e.message); refresh() })
+      .catch((e) => { setErr(e.message); return refresh().catch(() => {}) })
   }
   // Cambia una lista del día sin tocar la otra
   const changeList = (cat) => (ids) => save(day, cat === 'menu' ? [...ids, ...idsOf(day, 'entrada')] : [...idsOf(day, 'menu'), ...ids])
 
+  const sameName = (name, cat, exceptId) => items.find((i) => i.cat === cat && i.active && i.id !== exceptId && plain(i.name) === plain(name))
+  const nextSort = Math.max(0, ...items.map((i) => i.sort ?? 0)) + 1
+  const otherDays = (id) => weekDays().filter((d) => d !== day && (week[d] || []).includes(id)).map((d) => DAY_NAMES[d])
+
   const create = async (cat, draft) => {
     setErr('')
     try {
-      const id = await saveMenuItem({ ...draft, cat, price: cat === 'menu' ? unico : 0, active: true, tag: '', img: '', sort: items.length + 1 })
+      const known = sameName(draft.name, cat) // ya existe en la carta: se agrega ese, sin duplicarlo
+      if (known) {
+        if (idsOf(day, cat).includes(known.id)) throw new Error(`"${known.name}" ya está en el ${DAY_NAMES[day]}.`)
+        changeList(cat)([...idsOf(day, cat), known.id])
+        return true
+      }
+      await queue.current
+      const id = await saveMenuItem({ ...draft, cat, price: cat === 'menu' ? unico : 0, active: true, tag: '', img: '', sort: nextSort })
       await saveWeekDay(day, cat === 'menu' ? [...idsOf(day, 'menu'), id, ...idsOf(day, 'entrada')] : [...idsOf(day, 'menu'), ...idsOf(day, 'entrada'), id])
       await refresh()
       return true
     } catch (error) { setErr(error.message); return false }
+  }
+
+  // Cambia el plato solo en el día abierto: ese día pasa a usar una ficha propia y los demás conservan la de siempre
+  const saveOnly = async (item, f) => {
+    await queue.current
+    const untouched = ['desc', 'img', 'tag', 'active'].every((k) => f[k] === item[k])
+    const known = untouched && plain(f.name) !== plain(item.name) && sameName(f.name, f.cat, item.id)
+    const id = known ? known.id : await saveMenuItem({ ...f, id: undefined, sort: nextSort })
+    const next = [...idsOf(day, 'menu'), ...idsOf(day, 'entrada')].map((x) => (x === item.id ? id : x))
+    try {
+      await saveWeekDay(day, [...new Set(next)])
+    } catch (e) {
+      if (!known) await deleteMenuItem(id).catch(() => {}) // que no quede un plato suelto en la carta
+      throw e
+    }
   }
 
   const changeDrink = async (d, name) => {
@@ -198,12 +228,12 @@ export default function WeekAdmin({ orders }) {
     if ((drinks[from] || '') !== (drinks[day] || '')) await changeDrink(day, drinks[from] || '')
   }
 
-  const listProps = { day, unico, sold, editing, setEditing, onCreate: create, onSaved: async () => { await refresh(); setEditing(null) } }
+  const listProps = { day, unico, sold, editing, setEditing, otherDays, saveOnly, onCreate: create, onSaved: async () => { await refresh(); setEditing(null) } }
 
   return (
     <section className="week">
       <div className="section-head"><h2>Menú semanal</h2></div>
-      <p className="muted">Cada día eliges los segundos, las entradas y la bebida. El cliente arma su menú con una entrada y un segundo. Se repite cada semana hasta que lo cambies.</p>
+      <p className="muted">Cada día eliges los segundos, las entradas y la bebida. El cliente arma su menú con una entrada y un segundo. Se repite cada semana hasta que lo cambies. Para cambiar un plato, tócale el lápiz y elige si es solo ese día o todos.</p>
 
       <div className="tabs">
         {weekDays().map((d) => (

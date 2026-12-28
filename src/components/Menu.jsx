@@ -66,7 +66,7 @@ function Card({ item, index }) {
 
 export default function Menu() {
   const [cat, setCat] = useState('menu')
-  const { items, entradas, drink, day } = useMenu()
+  const { items, entradas, drink, day, status, reload } = useMenu()
   const hasMenus = items.some((i) => i.cat === 'menu')
   const tabs = useRef(null)
   const [ink, setInk] = useState(null)
@@ -114,6 +114,12 @@ export default function Menu() {
             </button>
           ))}
         </div>
+        {status !== 'ready' ? (
+          <div className="menu-empty" role="status">
+            <p>{status === 'failed' ? 'No pudimos cargar la carta. Revisa tu conexión a internet.' : 'Cargando la carta…'}</p>
+            {status === 'failed' && <button className="btn primary small" onClick={reload}>Reintentar</button>}
+          </div>
+        ) : (
         <div key={cat} className="tab-panel">
         {cat === 'menu' && !hasMenus && (
           <div className="menu-empty">
@@ -143,6 +149,7 @@ export default function Menu() {
           </div>
         )}
         </div>
+        )}
       </div>
     </section>
   )

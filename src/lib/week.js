@@ -49,7 +49,7 @@ const readLocal = () => {
 export async function loadWeek() {
   if (supabaseConfigurado) {
     const { data, error } = await supabase.from('weekly_menu').select('day, item_id').order('sort')
-    if (error) return null
+    if (error) throw new Error('No pudimos cargar el menú de la semana. Revisa tu conexión.')
     return data.reduce((w, r) => ({ ...w, [r.day]: [...(w[r.day] || []), r.item_id] }), {})
   }
   return readLocal() || weekSeed
@@ -59,7 +59,8 @@ export async function loadWeek() {
 export async function loadDrinks() {
   if (supabaseConfigurado) {
     const { data, error } = await supabase.from('weekly_drink').select('day, name')
-    return error ? {} : Object.fromEntries(data.map((r) => [r.day, r.name]))
+    if (error) throw new Error('No pudimos cargar las bebidas. Revisa tu conexión.')
+    return Object.fromEntries(data.map((r) => [r.day, r.name]))
   }
   try { return JSON.parse(localStorage.getItem(DRINKS_KEY)) || drinkSeed } catch { return drinkSeed }
 }

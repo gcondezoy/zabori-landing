@@ -32,7 +32,8 @@ export async function loadBuild({ includeInactive = false } = {}) {
       supabase.from('build_options').select('*').order('sort'),
       supabase.from('menu_items').select('price, active').eq('id', BUILD_ID).maybeSingle(),
     ])
-    if (!g.error && !o.error && g.data?.length) {
+    if (g.error || o.error || base.error) throw new Error('No pudimos cargar "Arma tu plato". Revisa tu conexión.')
+    if (g.data?.length) {
       b = {
         ...buildSeed,
         basePrice: Number(base.data?.price ?? buildSeed.basePrice),

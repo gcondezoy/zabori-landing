@@ -138,6 +138,12 @@ En el panel → **Horarios y stock** se cambia cuántos pedidos entran en cada r
 
 Hay que correr una vez `supabase/etapa-14-cerrar-dias.sql`. En el panel, **Pausar hoy** (Resumen y Pedidos, solo en horas de atención) deja de recibir pedidos hasta tocar **Volver a recibir**; los feriados se programan en Horarios y stock → **Días cerrados**. La base rechaza cualquier pedido de un día cerrado (disparador `orders_check_closed_trg`), y la web muestra el motivo y cuándo se vuelve a atender. No volver a correr sola la etapa 11: reemplaza `availability()` por la versión sin cierres.
 
+## Menú semanal: un plato es una sola ficha
+
+Un plato puede salir varios días y todos usan la misma ficha. Al editarlo con el lápiz en **Menú semanal**, el panel pregunta si el cambio es **solo ese día** (crea una ficha propia para ese día) o **todos los días que sale**. Desde **Carta** siempre cambia en todos. Crear un plato con un nombre que ya existe agrega el existente, sin duplicarlo.
+
+Con Supabase configurado, la web y el panel nunca muestran los platos de ejemplo: si no hay conexión, avisan y reintentan.
+
 ## Vista de cocina
 
 Panel → Pedidos → **Cocina**: suma por horario los platos, entradas, "Arma tu plato" y táperes de los pedidos de hoy **pagados y sin entregar**. La lista de "En curso" y "Por cobrar" va por hora de entrega y permite confirmar el pago o marcar la entrega sin abrir la ficha.

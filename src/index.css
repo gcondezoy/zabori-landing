@@ -1728,3 +1728,20 @@ html { overflow-x: clip; }
 .cl-form label { display: grid; gap: 4px; font-size: .82rem; font-weight: 700; color: var(--muted); }
 .cl-form label:nth-child(2) { flex: 1 1 220px; }
 .cl-form input { width: 100%; padding: 9px 11px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+
+/* Panel: cambiar un plato solo un día o en toda la semana */
+.week > .muted { margin-bottom: 14px; }
+.m-scope, .m-warn { grid-column: 2 / -1; }
+.m-scope { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .92rem; }
+.m-scope p { margin: 0; }
+.m-scope > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff3cf; color: #6b3d00; font-size: .88rem; font-weight: 600; }
+.m-warn svg { flex: none; margin-top: 1px; }
+.m-warn.soft { background: var(--bg-alt); color: var(--ink); font-weight: 500; }
+.load-err { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+
+/* Portada: plato vacío mientras llega la carta */
+.plate-wait::after { content: ''; width: calc(100% - 34px); height: calc(100% - 34px); border-radius: 50%; background: rgba(255, 250, 234, .14); animation: plate-wait 1.2s ease-in-out infinite alternate; }
+.plate-label-wait { visibility: hidden; }
+@keyframes plate-wait { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .plate-wait::after { animation: none; } }

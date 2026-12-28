@@ -22,7 +22,9 @@ const imgFor = (id) => seed.find((s) => s.id === id)?.img || ''
 // Fila de la base -> plato de la interfaz
 const fromRow = (r) => ({
   id: r.id, cat: r.cat, name: r.name, desc: r.descr, price: Number(r.price),
-  active: r.active, tag: r.tag || '', sort: r.sort ?? 0, tone: toneFor(r.id), img: r.img || imgFor(r.id), dailyStock: r.daily_stock ?? null,
+  active: r.active, tag: r.tag || '', sort: r.sort ?? 0,
+  // Un segundo sin foto se queda sin foto: la de ejemplo podría ser de otro plato
+  img: r.img || (r.cat === 'menu' ? '' : imgFor(r.id)), tone: toneFor(r.id), dailyStock: r.daily_stock ?? null,
 })
 
 const readLocal = () => {
@@ -46,14 +48,11 @@ const samePrice = (list) => {
 export async function loadMenu({ includeInactive = false } = {}) {
   if (supabaseConfigurado) {
     const { data, error } = await supabase.from('menu_items').select('*').order('sort').order('name')
-    if (error || !data?.length) return localMenuFallback(includeInactive)
+    if (error) throw new Error('No pudimos cargar la carta. Revisa tu conexión.') // nunca se muestran los platos de ejemplo
     return samePrice(data.map(fromRow)).filter((i) => includeInactive || i.active)
   }
-  return localMenuFallback(includeInactive)
+  return samePrice(localMenu().map((i) => ({ ...i, tone: toneFor(i.id), img: i.img ?? imgFor(i.id) }))).filter((i) => includeInactive || i.active)
 }
-
-const localMenuFallback = (includeInactive) =>
-  samePrice(localMenu().map((i) => ({ ...i, tone: toneFor(i.id), img: i.img || imgFor(i.id) }))).filter((i) => includeInactive || i.active)
 
 // Cambia el precio de todos los menús del día a la vez
 export async function saveMenuPrice(price) {

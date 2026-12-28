@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, Plus, Trash } from '@phosphor-icons/react'
+import { Camera, Plus, Trash, Warning } from '@phosphor-icons/react'
 import { useMenu } from '../../context/MenuContext'
 import { loadMenu, saveMenuItem, saveMenuPrice, menuPrice, uploadMenuPhoto, deleteMenuItem } from '../../lib/menu'
 import { DAY_NAMES, loadWeek, weekDays } from '../../lib/week'
 import { inRange, unitsByName } from '../../lib/stats'
 import { categories as allCategories } from '../../data/menu'
+import { LoadState } from './ui'
 
 // "Arma tu plato" se administra en su propia sección del panel, no como un plato más
 const categories = [{ id: 'menu', label: 'Segundos' }, { id: 'entrada', label: 'Entradas' }, ...allCategories.filter((c) => c.id === 'shots')]
@@ -12,6 +13,11 @@ import { money } from '../../config/site'
 
 // Los segundos no llevan precio propio (usan el precio único del menú) y las entradas ya vienen incluidas
 const withPrice = (item, unico) => (item.cat === 'menu' ? { ...item, price: unico } : item.cat === 'entrada' ? { ...item, price: 0 } : item)
+
+const joinY = (days) => { // 'el martes, el jueves y el viernes'
+  const list = days.map((d) => `el ${d}`)
+  return list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} y ${list.at(-1)}`
+}
 
 const empty = { name: '', desc: '', cat: 'menu', price: '', active: true, tag: '', img: '' }
 
@@ -38,12 +44,24 @@ export function PhotoField({ value, onChange, preview = true }) {
         {busy ? 'Subiendo…' : value ? 'Cambiar foto' : 'Subir foto'}
       </button>
       <input ref={input} type="file" accept="image/*" hidden onChange={pick} />
+      {value && !busy && <button type="button" className="m-delete" onClick={() => onChange('')}>Quitar foto</button>}
       {err && <span className="form-err">{err}</span>}
     </div>
   )
 }
 
-export function ItemCard({ item, sold, unico, days, onSaved }) {
+// Al cambiar el nombre, la foto y la descripción suelen quedarse con las del plato anterior
+function leftovers(item, f) {
+  if (!item.name.trim() || f.name.trim().toLowerCase() === item.name.trim().toLowerCase()) return ''
+  const photo = f.img && f.img === item.img
+  const desc = f.desc && f.desc === item.desc
+  if (!photo && !desc) return ''
+  return `${photo && desc ? 'La foto y la descripción siguen' : photo ? 'La foto sigue' : 'La descripción sigue'} siendo de "${item.name}". Cámbiala${photo && desc ? 's' : ''} si ya no corresponde${photo && desc ? 'n' : ''}.`
+}
+
+// Un plato es una sola ficha para toda la semana. Con `scope` (Menú semanal) se puede cambiar solo un día:
+// scope = { day: 'lunes', others: ['martes', 'viernes'], saveOnly(plato) }
+export function ItemCard({ item, sold, unico, days, scope, onSaved }) {
   const [f, setF] = useState(item)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -51,13 +69,19 @@ export function ItemCard({ item, sold, unico, days, onSaved }) {
   const dirty = JSON.stringify(f) !== JSON.stringify(item)
   const set = (k) => (e) => { setSaved(false); setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }) }
 
-  const save = async () => {
+  const shared = scope?.others.length > 0
+  const warn = dirty ? leftovers(item, f) : ''
+
+  const save = async (only = false) => {
+    if (!f.name.trim()) { setErr('Escribe el nombre del plato.'); return }
     setBusy(true); setErr('')
-    try { await saveMenuItem(withPrice(f, unico)); setSaved(true); await onSaved() } catch (e) { setErr(e.message) } finally { setBusy(false) }
+    try { await (only ? scope.saveOnly(withPrice(f, unico)) : saveMenuItem(withPrice(f, unico))); setSaved(true); await onSaved() } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
 
   const remove = async () => {
-    if (!window.confirm(`¿Eliminar "${item.name}" de la carta? También se quitará del menú semanal.`)) return
+    if (!window.confirm(shared
+      ? `¿Eliminar "${item.name}" de toda la semana? También sale ${joinY(scope.others)}. Para quitarlo solo del ${scope.day}, cancela y usa la X.`
+      : `¿Eliminar "${item.name}" de la carta? También se quitará del menú semanal.`)) return
     setBusy(true); setErr('')
     try {
       const res = await deleteMenuItem(item.id)
@@ -91,10 +115,24 @@ export function ItemCard({ item, sold, unico, days, onSaved }) {
           <span className={`m-days${days ? '' : ' none'}`}>{days ? `Sale: ${days}` : 'No sale ningún día. Agrégalo en Menú semanal.'}</span>
         )}
         <label className="chk"><input type="checkbox" checked={f.active} onChange={set('active')} /> Visible en la web</label>
-        <button className="btn primary small" disabled={!dirty || busy} onClick={save}>{busy ? 'Guardando…' : saved && !dirty ? 'Guardado ✓' : 'Guardar'}</button>
-        <button className="m-delete" disabled={busy} onClick={remove}><Trash size={14} /> Eliminar</button>
-        {err && <span className="form-err">{err}</span>}
+        {!shared && <button className="btn primary small" disabled={!dirty || busy} onClick={() => save()}>{busy ? 'Guardando…' : saved && !dirty ? 'Guardado ✓' : 'Guardar'}</button>}
+        <button className="m-delete" disabled={busy} onClick={remove}><Trash size={14} /> {shared ? 'Eliminar de toda la semana' : 'Eliminar'}</button>
+        {err && !shared && <span className="form-err">{err}</span>}
       </div>
+      {warn && <p className="m-warn"><Warning size={18} weight="fill" /> {warn}</p>}
+      {dirty && !shared && days?.includes(',') && <p className="m-warn soft">Este plato sale varios días ({days}). El cambio se verá en todos. Para cambiar uno solo, edítalo desde Menú semanal.</p>}
+      {shared && (
+        <div className="m-scope">
+          <p>Este plato también sale {joinY(scope.others)}.{dirty && <b> ¿Dónde guardamos el cambio?</b>}</p>
+          {dirty && (
+            <div>
+              <button className="btn primary small" disabled={busy} onClick={() => save(true)}>{busy ? 'Guardando…' : `Solo el ${scope.day}`}</button>
+              <button className="btn ghost small" disabled={busy} onClick={() => save()}>Todos los días que sale</button>
+            </div>
+          )}
+          {err && <span className="form-err">{err}</span>}
+        </div>
+      )}
     </div>
   )
 }
@@ -128,6 +166,7 @@ function MenuPriceBox({ price, onSaved }) {
 
 export default function MenuAdmin({ orders }) {
   const { reload } = useMenu()
+  const [loadErr, setLoadErr] = useState('')
   const [list, setList] = useState(null)
   const [week, setWeek] = useState({})
   const [cat, setCat] = useState('todas')
@@ -141,7 +180,8 @@ export default function MenuAdmin({ orders }) {
     setWeek(w || {})
     await reload() // la web pública muestra los cambios al instante
   }, [reload])
-  useEffect(() => { refresh() }, [refresh])
+  const start = useCallback(() => { setLoadErr(''); refresh().catch((e) => setLoadErr(e.message)) }, [refresh])
+  useEffect(() => { start() }, [start])
 
   const sold = useMemo(() => {
     const all = orders || []
@@ -212,7 +252,7 @@ export default function MenuAdmin({ orders }) {
         ))}
       </div>
 
-      {list === null ? <p className="muted">Cargando…</p> : shown.map((i) => (
+      {list === null ? <LoadState err={loadErr} onRetry={start} /> : shown.map((i) => (
         <ItemCard key={i.id + JSON.stringify(i)} item={i} unico={unico} days={daysOf(i.id)} onSaved={refresh}
           sold={{ d7: sold.d7[i.name] || 0, d30: sold.d30[i.name] || 0 }} />
       ))}

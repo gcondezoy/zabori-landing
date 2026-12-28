@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { supabaseConfigurado } from '../lib/supabase'
 import { loadMenu } from '../lib/menu'
 import { loadBuild } from '../lib/build'
 import { loadAvailability } from '../lib/availability'
@@ -8,14 +9,19 @@ import { buildSeed } from '../data/build'
 
 const MenuContext = createContext(null)
 const AVAIL_MS = 60000
+const RETRY_MS = [2000, 5000, 15000, 30000]
+const DEMO = !supabaseConfigurado // los platos de ejemplo solo existen en el modo demo
+const EMPTY_BUILD = { ...buildSeed, groups: [], options: [], available: false }
 
 export function MenuProvider({ children }) {
-  const [all, setAll] = useState(seed) // se muestra la carta de ejemplo mientras carga
-  const [week, setWeek] = useState(weekSeed)
-  const [drinks, setDrinks] = useState(drinkSeed)
+  const [all, setAll] = useState(DEMO ? seed : [])
+  const [week, setWeek] = useState(DEMO ? weekSeed : {})
+  const [drinks, setDrinks] = useState(DEMO ? drinkSeed : {})
   const [day, setDay] = useState(() => menuDay())
-  const [build, setBuild] = useState({ ...buildSeed, available: true })
-  const [loading, setLoading] = useState(true)
+  const [build, setBuild] = useState(DEMO ? { ...buildSeed, available: true } : EMPTY_BUILD)
+  const [status, setStatus] = useState(DEMO ? 'ready' : 'loading') // 'loading' | 'ready' | 'failed'
+  const [fails, setFails] = useState(0)
+  const lastReload = useRef(0)
   const [avail, setAvail] = useState({ slots: [], stock: {}, closures: [], ready: false, failed: false })
 
   // Cupos y stock del día: cambian con cada pedido, se consultan seguido pero solo con la pestaña a la vista
@@ -37,21 +43,32 @@ export function MenuProvider({ children }) {
   }, [refreshAvail])
 
   const reload = useCallback(async () => {
+    const mine = ++lastReload.current // si hay varias cargas a la vez, solo cuenta la última
     try {
       const [m, w, d, b] = await Promise.all([loadMenu(), loadWeek(), loadDrinks(), loadBuild()])
+      if (mine !== lastReload.current) return
       setAll(m)
       setWeek(w)
       setDrinks(d)
       setBuild(b)
+      setStatus('ready')
+      setFails(0)
       refreshAvail()
     } catch {
-      /* se queda con la carta que ya hay */
-    } finally {
-      setLoading(false)
+      if (mine !== lastReload.current) return
+      setStatus((s) => (s === 'ready' ? s : 'failed')) // si ya había carta, se queda esa
+      setFails((n) => n + 1)
     }
   }, [refreshAvail])
 
   useEffect(() => { reload() }, [reload])
+
+  // Sin carta en pantalla se reintenta solo, cada vez más espaciado
+  useEffect(() => {
+    if (status !== 'failed') return undefined
+    const t = setTimeout(reload, RETRY_MS[Math.min(fails, RETRY_MS.length) - 1])
+    return () => clearTimeout(t)
+  }, [status, fails, reload])
 
   // El menú cambia al volver a la pestaña o si el negocio cierra un día,
   // no solo por la hora mientras alguien está pidiendo (se le vaciaría el carrito)
@@ -71,7 +88,7 @@ export function MenuProvider({ children }) {
   const items = useMemo(() => forDay(all, week, day.day), [all, week, day.day])
   const entradas = useMemo(() => items.filter((i) => i.cat === 'entrada'), [items])
   const drink = drinks[day.day] || DEFAULT_DRINK
-  const value = useMemo(() => ({ items, entradas, drink, day, build, loading, reload, avail, refreshAvail, stock: avail.stock }), [items, entradas, drink, day, build, loading, reload, avail, refreshAvail])
+  const value = useMemo(() => ({ items, entradas, drink, day, build, status, reload, avail, refreshAvail, stock: avail.stock }), [items, entradas, drink, day, build, status, reload, avail, refreshAvail])
   return <MenuContext.Provider value={value}>{children}</MenuContext.Provider>
 }
 

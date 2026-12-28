@@ -12,6 +12,11 @@ export const PayPill = ({ payment, method }) => {
   return <span className={`pill p-${payment}`}>{label}{method ? ` · ${METHOD_LABEL[method] || method}` : ''}</span>
 }
 
+// Mientras una sección carga sus datos, o si no pudo cargarlos
+export const LoadState = ({ err, onRetry }) => (err
+  ? <div className="form-err load-err" role="alert"><span>{err}</span><button className="btn ghost small" onClick={onRetry}>Reintentar</button></div>
+  : <p className="muted">Cargando…</p>)
+
 export function RangeTabs({ value, onChange }) {
   return (
     <div className="seg-tabs" role="group" aria-label="Periodo">
