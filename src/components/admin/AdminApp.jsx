@@ -15,6 +15,8 @@ import BuildAdmin from './BuildAdmin'
 import PromosAdmin from './PromosAdmin'
 import CuposAdmin from './CuposAdmin'
 import ReclamosAdmin from './ReclamosAdmin'
+import AdminPush from './AdminPush'
+import { onAdminPush } from '../../lib/push'
 import { pendingComplaints } from '../../lib/complaints'
 
 // Título de la web (index.html), para devolverlo al salir del panel
@@ -34,16 +36,26 @@ const SECTIONS = [
   { id: 'reclamos', label: 'Reclamaciones', icon: BookOpenText },
 ]
 
+// Tres campanadas: una sola muy corta pasaba desapercibida en la cocina
 function beep() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)()
-    const o = ctx.createOscillator()
-    o.frequency.value = 880
-    o.connect(ctx.destination)
-    o.start()
-    setTimeout(() => { o.stop(); ctx.close() }, 220)
+    ;[0, 0.45, 0.9].forEach((at) => {
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
+      o.frequency.value = 880
+      g.gain.setValueAtTime(0.5, ctx.currentTime + at)
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.4)
+      o.connect(g).connect(ctx.destination)
+      o.start(ctx.currentTime + at)
+      o.stop(ctx.currentTime + at + 0.4)
+    })
+    setTimeout(() => ctx.close(), 1600)
   } catch {}
 }
+
+// Pedido pedido por la notificación: "#/admin?pedido=ZAB-1A2B3"
+const orderInHash = () => new URLSearchParams(window.location.hash.split('?')[1] || '').get('pedido')
 
 // Pedidos compartidos por todas las secciones + aviso de pedidos nuevos
 function useOrders(enabled) {
@@ -77,7 +89,8 @@ function useOrders(enabled) {
     if (!enabled) return
     refresh()
     const t = setInterval(refresh, POLL_MS)
-    return () => clearInterval(t)
+    const stop = onAdminPush(refresh) // si llega el aviso con el panel abierto, el pedido aparece al momento
+    return () => { clearInterval(t); stop() }
   }, [enabled, refresh])
 
   // Recarga sin tratar los pedidos como nuevos (al cargar o borrar datos de ejemplo)
@@ -105,8 +118,8 @@ export default function AdminApp() {
   const [ok, setOk] = useState(() => {
     try { return !supabaseConfigurado && sessionStorage.getItem(DEMO_SESSION) === '1' } catch { return false }
   })
-  const [section, setSection] = useState('resumen')
-  const [focusCode, setFocusCode] = useState(null) // abrir un pedido desde otra sección
+  const [section, setSection] = useState(() => (orderInHash() ? 'pedidos' : 'resumen'))
+  const [focusCode, setFocusCode] = useState(orderInHash) // abrir un pedido desde otra sección o desde el aviso
   const { signOut } = useAuth()
   const grant = useCallback(() => setOk(true), [])
   const data = useOrders(ok)
@@ -114,6 +127,24 @@ export default function AdminApp() {
   const [claims, setClaims] = useState(0) // hojas del Libro de Reclamaciones sin responder
   const refreshClaims = useCallback(() => { pendingComplaints().then(setClaims).catch(() => {}) }, [])
   useEffect(() => { if (ok) refreshClaims() }, [ok, refreshClaims])
+
+  // Tocar otro aviso con el panel ya abierto
+  useEffect(() => {
+    const open = () => { const code = orderInHash(); if (code) { setFocusCode(code); setSection('pedidos') } }
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [])
+
+  // "Agregar a inicio" desde el panel crea un ícono que abre el panel (en iPhone los avisos lo necesitan)
+  useEffect(() => {
+    const link = document.querySelector('link[rel="manifest"]')
+    const title = document.querySelector('meta[name="apple-mobile-web-app-title"]')
+    if (!link || !title) return undefined
+    const before = [link.getAttribute('href'), title.content]
+    link.setAttribute('href', '/panel.webmanifest')
+    title.content = 'Panel Zabori'
+    return () => { link.setAttribute('href', before[0]); title.content = before[1] }
+  }, [])
 
   // En celular la barra de secciones se desliza: la sección abierta siempre queda a la vista
   useEffect(() => {
@@ -203,6 +234,7 @@ export default function AdminApp() {
           </div>
         )}
 
+        {['resumen', 'pedidos'].includes(section) && <AdminPush />}
         {section === 'resumen' && <Dashboard orders={data.orders} onOpen={openOrder} />}
         {section === 'pedidos' && (
           <Orders orders={data.orders} refresh={data.refresh} focusCode={focusCode} onFocusDone={() => setFocusCode(null)} />
@@ -214,7 +246,7 @@ export default function AdminApp() {
         {section === 'carta' && <MenuAdmin orders={data.orders} />}
         {section === 'promos' && <PromosAdmin />}
         {section === 'reclamos' && <ReclamosAdmin onChange={refreshClaims} />}
-        <p className="muted small-note">Se actualiza solo cada {POLL_MS / 1000} s. Deja esta pestaña abierta para recibir avisos.</p>
+        <p className="muted small-note">Se actualiza solo cada {POLL_MS / 1000} s.</p>
       </main>
     </div>
   )

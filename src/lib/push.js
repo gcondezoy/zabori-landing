@@ -31,14 +31,24 @@ function keyBytes(base64url) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0))
 }
 
+// Pide permiso y suscribe este navegador. Devuelve la suscripción, o null si no dio permiso.
+async function subscribeBrowser() {
+  try {
+    const registration = await navigator.serviceWorker.register('/sw.js')
+    if (await Notification.requestPermission() !== 'granted') return null
+    const ready = await navigator.serviceWorker.ready
+    return await ready.pushManager.getSubscription()
+      || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUBLIC_KEY) })
+  } catch {
+    // El navegador responde en inglés y con detalles técnicos
+    throw new Error('Este navegador no pudo activar los avisos. Prueba con Chrome o Safari actualizado.')
+  }
+}
+
 // Debe llamarse al tocar un botón: los navegadores no piden permiso de otra forma
 export async function enablePush(code, phone) {
-  const registration = await navigator.serviceWorker.register('/sw.js')
-  const permission = await Notification.requestPermission()
-  if (permission !== 'granted') return permission
-  const ready = await navigator.serviceWorker.ready
-  const subscription = await ready.pushManager.getSubscription()
-    || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUBLIC_KEY) })
+  const subscription = await subscribeBrowser()
+  if (!subscription) return Notification.permission
   const { data, error } = await supabase.rpc('save_push_subscription', {
     p_code: code, p_phone: (phone || '').replace(/\D/g, '').slice(-4), p_sub: subscription.toJSON(),
   })
@@ -81,4 +91,55 @@ export async function notifyOrder(code, event = 'status') {
   } catch {
     return null
   }
+}
+
+/* ---------- Avisos de pedidos nuevos para el negocio ---------- */
+
+const currentSubscription = async () => {
+  const registration = await navigator.serviceWorker.getRegistration()
+  return (await registration?.pushManager.getSubscription()) || null
+}
+
+// { state: 'off' | 'ios-install' | 'unsupported' | 'denied' | 'ready' | 'done' | 'error', devices }
+export async function adminPushState() {
+  if (!pushConfigurado) return { state: 'off', devices: 0 }
+  const { data, error } = await supabase.from('admin_devices').select('endpoint')
+  if (error) return { state: 'error', devices: 0 }
+  const devices = data.length
+  if (isIos() && !isInstalled()) return { state: 'ios-install', devices }
+  if (!supported()) return { state: 'unsupported', devices }
+  if (Notification.permission === 'denied') return { state: 'denied', devices }
+  const sub = Notification.permission === 'granted' ? await currentSubscription() : null
+  return { state: sub && data.some((d) => d.endpoint === sub.endpoint) ? 'done' : 'ready', devices }
+}
+
+// Debe llamarse al tocar un botón
+export async function enableAdminPush() {
+  const subscription = await subscribeBrowser()
+  if (!subscription) return false // no dio permiso
+  const { data, error } = await supabase.rpc('save_admin_device', { p_sub: subscription.toJSON() })
+  if (error || data !== true) throw new Error('No pudimos activar los avisos. Inténtalo de nuevo.')
+  return true
+}
+
+// Solo se borra del negocio: el navegador puede seguir recibiendo avisos de sus propios pedidos
+export async function disableAdminPush() {
+  const sub = await currentSubscription()
+  if (!sub) return
+  const { error } = await supabase.from('admin_devices').delete().eq('endpoint', sub.endpoint)
+  if (error) throw new Error('No pudimos quitar los avisos. Inténtalo de nuevo.')
+}
+
+export async function testAdminPush() {
+  const sub = await currentSubscription()
+  const { data, error } = await supabase.functions.invoke('notify-admin', { body: { test: true, endpoint: sub?.endpoint } })
+  if (error || !data?.sent) throw new Error('No salió el aviso de prueba. Quita los avisos y vuelve a activarlos.')
+}
+
+// Llama a fn() cuando llega el aviso de un pedido nuevo con el panel abierto
+export function onAdminPush(fn) {
+  if (!('serviceWorker' in navigator)) return () => {}
+  const listener = (e) => { if (e.data?.type === 'admin-order') fn(e.data.code) }
+  navigator.serviceWorker.addEventListener('message', listener)
+  return () => navigator.serviceWorker.removeEventListener('message', listener)
 }

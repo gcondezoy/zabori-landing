@@ -74,7 +74,7 @@ Entrar en `https://TU-SITIO/#/admin`.
 - **Menú semanal:** por cada día de atención, los segundos y entradas que salen y en qué orden (el primer segundo sale destacado en la web y en el carrusel), y la bebida incluida; copiar de otro día; crear segundos y entradas desde ahí. Se repite cada semana hasta que se cambie (tablas `weekly_menu` y `weekly_drink`).
 - **Carta:** subir la foto de cada plato (bucket `menu` de Storage), eliminar platos (si ya tienen pedidos quedan ocultos); **precio único del menú del día** (S/ 10 al inicio; se cambia una vez y aplica a todos los menús); editar nombre, descripción (entrada y segundo), categoría, etiqueta y precio de los shots; ocultar o agregar platos; cada plato muestra cuántos se vendieron en 7 y 30 días.
 - **Arma tu plato (sección propia del panel):** se suben fotos y se eliminan opciones. Solo la proteína va por gramos: cada una tiene **porciones con su precio** (ej. 100 g S/ 15 · 150 g S/ 18 · 200 g S/ 22) que se editan, agregan o quitan; el plato cuesta la porción elegida + adicionales. También: adicional fijo opcional y, por grupo (proteína, carbohidrato, vegetales —un solo paso, máximo 2 en total, con subgrupo Cocidos/Frescos—, aderezos, táper), cada opción con su adicional, "Disponible" sí/no y cuántas veces se eligió en 30 días; también se agregan opciones nuevas.
-- **Avisos:** se actualiza solo cada 15 s; si entra un pedido nuevo suena un pitido y el título de la pestaña muestra `(n) Nuevo pedido`. Hay que dejar la pestaña abierta.
+- **Avisos:** se actualiza solo cada 15 s; si entra un pedido nuevo suenan tres campanadas y el título de la pestaña muestra `(n) Nuevo pedido`. Para enterarse con el panel cerrado, activar los avisos en el celular (ver "Aviso de pedidos nuevos").
 
 ## Seguridad
 Las políticas RLS (`is_admin()`) permiten ver/actualizar pedidos y editar la carta solo a los usuarios de `admins`. Un cliente normal que abra `#/admin` no ve nada.
@@ -119,6 +119,16 @@ Avisan al celular cuando cambia el estado o se confirma el pago, con o sin cuent
 4. En Vercel, agregar `VITE_VAPID_PUBLIC_KEY` con la llave pública y volver a desplegar.
 
 El envío sale del panel al cambiar el estado: si la pestaña del panel se cierra justo en ese momento, el aviso puede no salir. La suscripción se borra cuando el pedido termina.
+
+## Aviso de pedidos nuevos al celular del negocio
+
+Llega aunque el panel esté cerrado. Al guardarse un pedido, la base de datos llama a la función `notify-admin`, que avisa a los dispositivos activados. Usa las mismas llaves VAPID.
+
+1. Correr `supabase/etapa-13-avisos-panel.sql`. La dirección del proyecto está escrita en `orders_notify_admin()`: si se cambia de proyecto de Supabase, hay que cambiarla ahí.
+2. Instalar la función: `supabase functions deploy notify-admin --no-verify-jwt`
+3. En cada celular: abrir `#/admin`, iniciar sesión, tocar **Activar avisos** y luego **Probar**. En iPhone primero hay que agregar el panel a la pantalla de inicio desde Safari.
+
+Máximo 10 dispositivos. El aviso no muestra nombre, celular ni dirección del cliente, porque se ve con la pantalla bloqueada. Si no llega, revisar en Supabase → Edge Functions → `notify-admin` → Logs.
 
 # Horarios de entrega y stock
 

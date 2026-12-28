@@ -60,6 +60,7 @@ button { cursor: pointer; }
 .hero-in { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: center; }
 .eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: .8rem; font-weight: 800; color: var(--red); opacity: .8; margin-bottom: 14px; }
 h1 { font-size: clamp(2.4rem, 5.6vw, 4.2rem); font-weight: 900; }
+.h1-sub { display: block; margin-top: .5em; font-size: clamp(1.1rem, 1.9vw, 1.45rem); font-weight: 800; line-height: 1.25; letter-spacing: 0; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .facts { list-style: none; padding: 0; margin-top: 28px; display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--red); font-weight: 600; font-size: .95rem; }
 .facts li { display: flex; align-items: center; gap: 8px; }
@@ -966,6 +967,7 @@ h1, h2 { text-wrap: balance; }
 .b-picked { font-size: .82rem; text-align: center; color: #d8ecee; line-height: 1.45; }
 .b-empty-note { font-size: .85rem; text-align: center; color: #a9cdd3; }
 .b-intro { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; background: #e1f0f2; color: var(--red); font-size: .92rem; }
+.b-intro svg { flex: none; }
 
 /* En la sección de la portada */
 .combo .combo-collage { width: min(330px, 100%); justify-self: center; margin: 6px 0 4px; color: var(--muted); }
@@ -1638,3 +1640,16 @@ html { overflow-x: clip; }
 .lr-adm-notice a { color: var(--red); font-weight: 700; }
 .lr-provider .legal-todo { background: #fff; border: 1px dashed var(--yellow-dark); }
 .pickup-note a { color: var(--red); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Panel: avisos de pedidos nuevos en este dispositivo */
+.ap { display: flex; align-items: center; gap: 12px 14px; margin-bottom: 18px; padding: 14px 16px; border-radius: 14px; background: #fff3cf; color: var(--red); }
+.ap.on { background: #dcf3e3; color: #145c2e; }
+.ap > svg { flex: none; }
+.ap-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: .92rem; }
+.ap-text ol { margin: 4px 0 0; padding-left: 20px; }
+.ap-text small { font-size: .82rem; }
+.ap-err { color: #a3200d; font-weight: 700; }
+.ap-ok { font-weight: 700; }
+.ap-actions { flex: none; display: flex; align-items: center; gap: 12px; }
+.ap .link { color: inherit; }
+@media (max-width: 600px) { .ap { flex-wrap: wrap; align-items: flex-start; } .ap-text { flex-basis: calc(100% - 40px); } .ap-actions { width: 100%; } .ap-actions .btn { flex: 1; } }

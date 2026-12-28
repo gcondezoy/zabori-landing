@@ -27,7 +27,7 @@ insert into public.menu_items (id, cat, name, descr, price) values
   ('e2','entrada','Ensalada fresca','',0),
   ('e3','entrada','Papa a la huancaína','',0),
   ('e4','entrada','Tequeños','',0),
-  ('arma','arma','Arma tu plato','Saludable: proteína por gramos, carbohidrato, vegetales cocidos y frescos, y el toque final.',0),
+  ('arma','arma','Arma tu plato','Proteína por gramos, carbohidrato, vegetales cocidos y frescos, y el toque final.',0),
   ('s1','shots','Shot de jengibre y limón','Jengibre fresco, limón y una pizca de miel.',5),
   ('s2','shots','Shot verde','Espinaca, manzana verde y apio.',5),
   ('s3','shots','Shot de cúrcuma y naranja','Cúrcuma, naranja y pimienta negra.',5)
@@ -113,7 +113,7 @@ create table if not exists public.build_options (
   img    text not null default ''
 );
 alter table public.build_options add column if not exists img text not null default '';
--- Porciones (saludable): [{ "g": 120, "price": 15 }, ...]. Si tiene porciones, el precio sale de la porción elegida.
+-- Porciones: [{ "g": 120, "price": 15 }, ...]. Si tiene porciones, el precio sale de la porción elegida.
 alter table public.build_options add column if not exists sizes jsonb not null default '[]'::jsonb;
 -- Subgrupo dentro de un paso (ej. vegetales "Cocidos" / "Frescos"); el máximo del paso cuenta todos juntos
 alter table public.build_options add column if not exists sub text not null default '';
@@ -124,7 +124,7 @@ insert into public.build_groups (id, label, min_sel, max_sel, sort) values
   ('taper','Táper',1,1,5)
 on conflict (id) do nothing;
 
--- Opciones saludables de EJEMPLO (se editan en el panel). Proteínas con porción en gramos y precio por porción.
+-- Opciones de EJEMPLO (se editan en el panel). Proteínas con porción en gramos y precio por porción.
 insert into public.build_options (id, grp, name, price, sort, img, sizes, sub) values
   ('p-pollo','proteina','Pechuga de pollo',0,1,'/img/arma/pollo.webp','[{"g":100,"price":15},{"g":150,"price":18},{"g":200,"price":22}]',''),
   ('p-res','proteina','Lomo fino de res',0,2,'/img/arma/res.webp','[{"g":100,"price":18},{"g":150,"price":22},{"g":200,"price":27}]',''),
@@ -428,7 +428,7 @@ grant execute on function public.create_order(jsonb) to anon, authenticated;
 
 -- Orden y etiquetas de la carta de ejemplo
 update public.menu_items set sort = v.s, tag = v.t
-from (values ('m1',1,'Más pedido'),('m2',2,''),('m3',3,''),('m4',4,'Saludable'),
+from (values ('m1',1,'Más pedido'),('m2',2,''),('m3',3,''),('m4',4,''),
              ('arma',5,''),('s1',6,''),('s2',7,'Detox'),('s3',8,''),
              ('e1',9,''),('e2',10,''),('e3',11,''),('e4',12,'')) as v(id,s,t)
 where public.menu_items.id = v.id and public.menu_items.sort = 0;
@@ -828,3 +828,65 @@ exception
 end $$;
 revoke execute on function public.create_complaint(jsonb) from public;
 grant execute on function public.create_complaint(jsonb) to anon, authenticated;
+
+-- =============================================================
+--  ETAPA 13 · Aviso al celular del negocio cuando entra un pedido
+-- =============================================================
+-- Celulares o computadoras de los administradores que reciben el aviso
+create table if not exists public.admin_devices (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  endpoint   text not null unique,
+  p256dh     text not null,
+  auth       text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.admin_devices enable row level security;
+drop policy if exists "admin ve dispositivos" on public.admin_devices;
+create policy "admin ve dispositivos" on public.admin_devices for select using (public.is_admin());
+drop policy if exists "admin quita dispositivos" on public.admin_devices;
+create policy "admin quita dispositivos" on public.admin_devices for delete using (public.is_admin());
+
+create or replace function public.save_admin_device(p_sub jsonb) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  v_endpoint text := p_sub->>'endpoint';
+  v_p256dh text := p_sub#>>'{keys,p256dh}';
+  v_auth text := p_sub#>>'{keys,auth}';
+begin
+  if not public.is_admin() then raise exception 'No autorizado'; end if;
+  if v_endpoint is null or v_endpoint not like 'https://%' or length(v_endpoint) > 1000
+     or coalesce(length(v_p256dh), 0) not between 20 and 200 or coalesce(length(v_auth), 0) not between 8 and 100 then
+    return false;
+  end if;
+  if (select count(*) from public.admin_devices where endpoint <> v_endpoint) >= 10 then
+    raise exception 'Ya hay 10 dispositivos con avisos. Quita uno para agregar otro.';
+  end if;
+  insert into public.admin_devices (user_id, endpoint, p256dh, auth) values (auth.uid(), v_endpoint, v_p256dh, v_auth)
+  on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth;
+  return true;
+end $$;
+revoke execute on function public.save_admin_device(jsonb) from public, anon;
+grant execute on function public.save_admin_device(jsonb) to authenticated;
+
+-- Cada pedido avisa una sola vez: la función notify-admin marca aquí la hora
+alter table public.orders add column if not exists admin_notified_at timestamptz;
+
+-- Al guardarse un pedido, la base llama a la función notify-admin (no depende del celular del cliente ni del panel)
+create extension if not exists pg_net;
+create or replace function public.orders_notify_admin() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform net.http_post(
+    url := 'https://pjpdsdblegpdvkrnlxlc.supabase.co/functions/v1/notify-admin',
+    body := jsonb_build_object('code', new.code),
+    headers := '{"Content-Type": "application/json"}'::jsonb
+  );
+  return null;
+exception when others then
+  return null; -- si el aviso falla, el pedido se guarda igual
+end $$;
+revoke execute on function public.orders_notify_admin() from public, anon, authenticated;
+drop trigger if exists orders_notify_admin_trg on public.orders;
+create trigger orders_notify_admin_trg after insert on public.orders
+  for each row execute function public.orders_notify_admin();
