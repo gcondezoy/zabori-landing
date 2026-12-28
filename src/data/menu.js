@@ -23,13 +23,13 @@ export const items = [
   { id: 'm1', img: '/img/platos/m1.webp', cat: 'menu', name: 'Lomo saltado', desc: 'Con arroz y papas fritas.', price: 12, tone: '#034d5b', tag: 'Más pedido' },
   { id: 'm2', img: '/img/platos/m2.webp', cat: 'menu', name: 'Arroz con mariscos', desc: 'Con salsa criolla.', price: 12, tone: '#0b6b7a' },
   { id: 'm3', img: '/img/platos/m3.webp', cat: 'menu', name: 'Seco de res', desc: 'Con frejoles y arroz.', price: 12, tone: '#a87400' },
-  { id: 'm4', img: '/img/platos/m4.webp', cat: 'menu', name: 'Pollo a la plancha', desc: 'Con puré y ensalada.', price: 12, tone: '#1f6f5c', tag: 'Saludable' },
+  { id: 'm4', img: '/img/platos/m4.webp', cat: 'menu', name: 'Pollo a la plancha', desc: 'Con puré y ensalada.', price: 12, tone: '#1f6f5c' },
   // Entradas de EJEMPLO: no se piden solas, el cliente elige una al agregar su menú
   { id: 'e1', cat: 'entrada', name: 'Sopa de casa', desc: '', price: 0, tone: '#a87400' },
   { id: 'e2', cat: 'entrada', name: 'Ensalada fresca', desc: '', price: 0, tone: '#1f6f5c' },
   { id: 'e3', cat: 'entrada', name: 'Papa a la huancaína', desc: '', price: 0, tone: '#a87400' },
   { id: 'e4', cat: 'entrada', name: 'Tequeños', desc: '', price: 0, tone: '#b3541e' },
-  { id: 'arma', cat: 'arma', name: 'Arma tu plato', desc: 'Saludable: proteína por gramos, carbohidrato, vegetales cocidos y frescos, y el toque final.', price: 0, tone: '#034d5b' },
+  { id: 'arma', cat: 'arma', name: 'Arma tu plato', desc: 'Proteína por gramos, carbohidrato, vegetales cocidos y frescos, y el toque final.', price: 0, tone: '#034d5b' },
   // Shots de EJEMPLO (nombres, ingredientes y precios por confirmar con el cliente)
   { id: 's1', img: '/img/platos/s1.webp', cat: 'shots', name: 'Shot de jengibre y limón', desc: 'Jengibre fresco, limón y una pizca de miel.', price: 5, tone: '#a87400' },
   { id: 's2', img: '/img/platos/s2.webp', cat: 'shots', name: 'Shot verde', desc: 'Espinaca, manzana verde y apio.', price: 5, tone: '#1f6f5c', tag: 'Detox' },

@@ -11,7 +11,7 @@ export default function Hero() {
     <section className="hero" id="top">
       <div className="wrap hero-in">
         <div>
-          <h1>{site.slogan}.</h1>
+          <h1>{site.slogan}. <span className="h1-sub">Menú del día a domicilio en {site.district}</span></h1>
           <HowItWorks />
           <div className="cta-row">
             <a href="#menu" className="btn primary" onClick={() => window.dispatchEvent(new Event(OPEN_MENU_EVENT))}>

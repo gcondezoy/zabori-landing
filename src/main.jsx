@@ -7,9 +7,6 @@ import App from './App'
 import { CartProvider } from './context/CartContext'
 import { AuthProvider } from './context/AuthContext'
 import { MenuProvider } from './context/MenuContext'
-import { injectBusinessSchema } from './lib/seo'
-
-injectBusinessSchema()
 
 // Quita la pantalla de entrada de index.html (se ve al menos este tiempo, para que el logo no sea un parpadeo)
 const SPLASH_MS = 950

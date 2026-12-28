@@ -1,35 +1,43 @@
-import { culqiConfigurado } from './culqi'
-import { site } from '../config/site'
-
-const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+// Ficha del negocio para Google (datos estructurados). Se arma desde site.js y vite.config.js la escribe
+// dentro del HTML al compilar: así la leen también los buscadores y apps que no ejecutan JavaScript.
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const hh = (h) => `${String(h).padStart(2, '0')}:00`
 
-// Ficha del negocio para Google (datos estructurados). Se arma desde site.js,
-// así al cambiar WhatsApp, dirección u horario se actualiza sola.
-export function injectBusinessSchema() {
-  const url = window.location.origin + '/'
-  const data = {
-    '@context': 'https://schema.org',
+export const SITE_URL = 'https://zabori-dk.com/'
+
+export function businessSchema(site) {
+  const restaurant = {
     '@type': 'Restaurant',
+    '@id': `${SITE_URL}#negocio`,
     name: site.name,
     slogan: site.slogan,
-    description: `${site.tagline} y arma tu plato saludable, en táper. Delivery y recojo en Lima.`,
-    url,
-    image: url + 'og-image.jpg',
-    logo: url + 'icon-512.png',
-    servesCuisine: ['Peruana', 'Saludable'],
-    priceRange: 'S/ 12 - S/ 30',
-    paymentAccepted: culqiConfigurado ? 'Yape, Plin, tarjeta de crédito y débito' : 'Yape, Plin',
+    description: `Menú casero del día y arma tu plato a tu gusto, con delivery y recojo en ${site.district}, Lima.`,
+    url: SITE_URL,
+    image: `${SITE_URL}og-image.jpg`,
+    logo: `${SITE_URL}icon-512.png`,
+    telephone: `+${site.whatsapp}`,
+    servesCuisine: ['Peruana', 'Comida casera'],
+    hasMenu: `${SITE_URL}#menu`,
+    priceRange: `S/ ${site.menuPrice} - S/ 30`,
+    paymentAccepted: Object.values(site.wallets).map((w) => w.label).join(', '),
     currenciesAccepted: 'PEN',
     address: { '@type': 'PostalAddress', streetAddress: site.street, addressLocality: site.district, addressRegion: 'Lima', addressCountry: 'PE' },
-    openingHours: `${site.openDays.map((d) => DAYS[d]).join(',')} ${hh(site.openHour)}-${hh(site.closeHour)}`,
+    areaServed: { '@type': 'AdministrativeArea', name: `${site.district}, Lima, Perú` },
+    openingHoursSpecification: {
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: site.openDays.map((d) => DAYS[d]),
+      opens: hh(site.openHour),
+      closes: hh(site.closeHour),
+    },
+    sameAs: [site.instagram],
   }
-  // El teléfono solo se publica cuando ya es el número real (no el de ejemplo)
-  if (!/^51900000000$/.test(site.whatsapp)) data.telephone = `+${site.whatsapp}`
-  if (site.instagram) data.sameAs = [site.instagram]
-
-  const el = document.createElement('script')
-  el.type = 'application/ld+json'
-  el.textContent = JSON.stringify(data)
-  document.head.appendChild(el)
+  const website = { '@type': 'WebSite', '@id': `${SITE_URL}#web`, url: SITE_URL, name: site.name, inLanguage: 'es-PE', publisher: { '@id': restaurant['@id'] } }
+  return { '@context': 'https://schema.org', '@graph': [website, restaurant] }
 }
+
+// Resumen de la web para quien la abre sin JavaScript (algunos buscadores y lectores)
+export const noscriptHtml = (site) => `
+  <h1>${site.name}: menú del día a domicilio en ${site.district}</h1>
+  <p>Menú casero del día con entrada, segundo y bebida, o arma tu plato eligiendo la proteína por gramos, el carbohidrato, los vegetales y el toque final. Delivery y recojo.</p>
+  <p>${site.schedule}. ${site.address}, Lima.</p>
+  <p>Para pedir en la web activa JavaScript, o escríbenos por <a href="https://wa.me/${site.whatsapp}">WhatsApp al ${site.whatsappLabel}</a>.</p>`
