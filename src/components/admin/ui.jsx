@@ -56,7 +56,7 @@ export function BarChart({ data, title, valueFmt = money }) {
               tabIndex={0} aria-label={`${d.full}: ${valueFmt(d.total)}, ${d.count} pedidos`}>
               <span className="bar" style={{ height: `${(d.total / max) * 100}%` }} />
               {i === peak && hover === null && (
-                <span className="bar-peak" style={{ bottom: `calc(${(d.total / max) * 100}% + 4px)` }}>{valueFmt(d.total)}</span>
+                <span className={`bar-peak${i >= data.length - 2 ? ' at-end' : i < 2 ? ' at-start' : ''}`} style={{ bottom: `calc(${(d.total / max) * 100}% + 4px)` }}>{valueFmt(d.total)}</span>
               )}
               {hover === i && (
                 <span className={`tip${i > data.length * 0.66 ? ' left' : ''}`} role="tooltip"
