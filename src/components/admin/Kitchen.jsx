@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Motorcycle, Note, Storefront, Warning } from '@phosphor-icons/react'
+import { Gift, Motorcycle, Note, Storefront, Warning } from '@phosphor-icons/react'
 import { kitchen } from '../../lib/stats'
 import { nowLima, slotLabel } from '../../lib/availability'
 import { todayLima } from '../../lib/promos'
@@ -33,6 +33,12 @@ function Group({ g, title, late }) {
       <Rows title="Entradas" rows={g.entradas} />
       <Rows title="Arma tu plato" rows={g.custom} />
       <Rows title="Táper de los menús" rows={g.tapers} />
+      {g.gifts.length > 0 && (
+        <div className="k-block k-gifts">
+          <h4><Gift size={16} weight="fill" /> {g.gifts.length === 1 ? '1 menú gratis' : `${g.gifts.length} menús gratis`} (ya sumado arriba)</h4>
+          {g.gifts.map((n) => <p key={n.code}><b>{n.name}</b> ({n.code})</p>)}
+        </div>
+      )}
       {g.notes.length > 0 && (
         <div className="k-block k-notes">
           <h4><Note size={16} weight="fill" /> Indicaciones</h4>
@@ -70,7 +76,7 @@ export default function Kitchen({ orders, onUnpaid }) {
       {k.groups.length === 0 ? <p className="muted empty-box">No hay nada por preparar para {when}.</p> : (
         <div className="k-grid">
           {k.groups.map((g) => <Group key={g.slot || 'sin'} g={g} title={g.slot ? slotLabel(g.slot) : 'Sin horario'} late={day === today && !!g.slot && g.slot.slice(6) <= time} />)}
-          {k.groups.length > 1 && <Group g={{ ...k.total, notes: [] }} title={`Total para ${when}`} />}
+          {k.groups.length > 1 && <Group g={{ ...k.total, notes: [], gifts: [] }} title={`Total para ${when}`} />}
         </div>
       )}
     </div>

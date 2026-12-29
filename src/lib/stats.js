@@ -20,21 +20,26 @@ export function inRange(order, range) {
   return new Date(order.createdAt) >= from
 }
 
-// Ventas = pedidos no cancelados. Cobrado = pagados.
+// Ventas = pedidos no cancelados (el total ya viene sin lo regalado con cupón). Cobrado = pagados.
+// El ticket promedio solo cuenta los pedidos sin cupón: los regalos lo bajarían sin que nadie gaste menos.
 export function summarize(orders) {
   const valid = orders.filter((o) => o.status !== 'cancelado')
   const sales = valid.reduce((s, o) => s + o.total, 0)
   const paid = valid.filter((o) => o.payment === 'pagado').reduce((s, o) => s + o.total, 0)
+  const gifts = valid.filter((o) => o.discount > 0)
+  const full = valid.filter((o) => !(o.discount > 0))
   return {
+    gifts: gifts.length,
+    giftValue: gifts.reduce((s, o) => s + o.discount, 0),
     count: valid.length,
     sales,
     paid,
     pending: sales - paid,
-    avg: valid.length ? sales / valid.length : 0,
+    avg: full.length ? full.reduce((s, o) => s + o.total, 0) / full.length : 0,
     delivery: valid.filter((o) => o.mode === 'delivery').length,
     recojo: valid.filter((o) => o.mode === 'recojo').length,
     cancelled: orders.length - valid.length,
-    dishes: valid.reduce((s, o) => s + o.items.reduce((a, i) => a + i.qty, 0), 0),
+    dishes: valid.reduce((s, o) => s + o.items.reduce((a, i) => a + i.qty, 0), 0) - gifts.length,
   }
 }
 
@@ -75,16 +80,20 @@ function daysSpan(orders) {
 // Platos más vendidos (por unidades)
 export function topItems(orders, limit = 8) {
   const map = {}
-  orders.filter((o) => o.status !== 'cancelado').forEach((o) => o.items.forEach((i) => {
-    const m = (map[i.name] ||= { name: i.name, qty: 0, revenue: 0 })
-    m.qty += i.qty
-    m.revenue += (i.price || 0) * i.qty
-  }))
+  orders.filter((o) => o.status !== 'cancelado').forEach((o) => {
+    const gift = o.discount > 0 && o.items.find((i) => i.price === o.discount && i.name !== 'Arma tu plato')
+    if (gift) (map[gift.name] ||= { name: gift.name, qty: 0, revenue: 0 }).revenue -= o.discount // ese menú no se cobró
+    o.items.forEach((i) => {
+      const m = (map[i.name] ||= { name: i.name, qty: 0, revenue: 0 })
+      m.qty += i.qty
+      m.revenue += (i.price || 0) * i.qty
+    })
+  })
   return Object.values(map).sort((a, b) => b.qty - a.qty).slice(0, limit)
 }
 
 // Lo que falta cocinar en un día, por horario: solo pedidos pagados y sin entregar.
-// { groups: [{ slot, orders, delivery, dishes, entradas, tapers, custom, notes }], total, unpaid }
+// { groups: [{ slot, orders, delivery, dishes, entradas, tapers, custom, gifts, notes }], total, unpaid }
 export function kitchen(orders, day) {
   const due = orders.filter((o) => o.deliveryDate === day && isOpen(o))
   const paid = due.filter((o) => !isUnpaid(o)).sort(byDelivery)
@@ -105,6 +114,7 @@ export function kitchen(orders, day) {
     return {
       slot, orders: list.length, delivery: list.filter((o) => o.mode === 'delivery').length,
       dishes: rows(c.dishes), entradas: rows(c.entradas), tapers: rows(c.tapers), custom: rows(c.custom),
+      gifts: list.filter((o) => o.discount > 0).map((o) => ({ code: o.code, name: o.name })),
       notes: list.filter((o) => o.notes).map((o) => ({ code: o.code, name: o.name, text: o.notes })),
     }
   }
@@ -143,7 +153,7 @@ export function customers(orders) {
 
 // CSV para abrir en Excel (separador ; y BOM para tildes)
 export function ordersCSV(orders, STATUS, PAYMENT) {
-  const head = ['Código', 'Fecha', 'Hora', 'Horario de entrega', 'Cliente', 'Celular', 'Correo', 'Modalidad', 'Dirección', 'Platos', 'Subtotal', 'Delivery', 'Total', 'Pago', 'Estado', 'Notas']
+  const head = ['Código', 'Fecha', 'Hora', 'Horario de entrega', 'Cliente', 'Celular', 'Correo', 'Modalidad', 'Dirección', 'Platos', 'Subtotal', 'Menú gratis', 'Cupón', 'Delivery', 'Total', 'Pago', 'Estado', 'Notas']
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const rows = orders.map((o) => {
     const d = new Date(o.createdAt)
@@ -151,7 +161,7 @@ export function ordersCSV(orders, STATUS, PAYMENT) {
       o.code, d.toLocaleDateString('es-PE'), d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }), slotLabel(o.deliverySlot),
       o.name, o.phone, o.email, o.mode === 'delivery' ? 'Delivery' : 'Recojo', o.address,
       o.items.map((i) => `${i.qty}x ${i.name}`).join(', '),
-      o.subtotal?.toFixed(2), o.fee?.toFixed(2), o.total.toFixed(2),
+      o.subtotal?.toFixed(2), o.discount ? `-${o.discount.toFixed(2)}` : '', o.couponCode, o.fee?.toFixed(2), o.total.toFixed(2),
       `${PAYMENT[o.payment] || o.payment} (${o.method || 'tarjeta'})`, STATUS[o.status] || o.status, o.notes,
     ].map(esc).join(';')
   })

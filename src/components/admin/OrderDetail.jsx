@@ -8,7 +8,7 @@ import { notifyOrder, pushConfigurado, pushCount } from '../../lib/push'
 import { mapsLink } from '../../lib/geo'
 import { slotLabel } from '../../lib/availability'
 import { money } from '../../config/site'
-import { StatusPill, PayPill } from './ui'
+import { GiftPill, StatusPill, PayPill } from './ui'
 
 export default function OrderDetail({ order: o, orders, onOpen, onClose, refresh }) {
   const siblings = o.groupId ? orders.filter((x) => x.groupId === o.groupId).sort(byDelivery) : []
@@ -66,7 +66,7 @@ export default function OrderDetail({ order: o, orders, onOpen, onClose, refresh
         </div>
 
         <div className="detail-body">
-          <div className="pills-row"><StatusPill status={o.status} /><PayPill payment={o.payment} method={o.method} /></div>
+          <div className="pills-row"><StatusPill status={o.status} /><GiftPill order={o} />{o.method !== 'cupon' && <PayPill payment={o.payment} method={o.method} />}</div>
 
           {(!closed || unpaid) && (
             <div className="o-actions">
@@ -76,7 +76,7 @@ export default function OrderDetail({ order: o, orders, onOpen, onClose, refresh
               </button>}
               {next && <button className="btn primary small" disabled={busy} onClick={() => (!(o.deliveryDate > todayLima()) || window.confirm(`Este pedido es para ${whenText(o.deliveryDate)}. ¿Ya lo entregaste?`)) && act({ status: next })}>Pasar a: {STATUS[next]}</button>}
               {!closed && <button className="btn ghost small danger" disabled={busy}
-                onClick={() => window.confirm(`¿Cancelar el pedido ${o.code}?`) && act({ status: 'cancelado' })}>Cancelar</button>}
+                onClick={() => window.confirm(`¿Cancelar el pedido ${o.code}?${o.coupon ? ' El cliente podrá volver a usar su cupón.' : ''}`) && act({ status: 'cancelado' })}>Cancelar</button>}
             </div>
           )}
           {unpaid && !closed && <p className="muted">Primero confirma el pago. Después podrás pasarlo a {STATUS[nextStatus(o)]}.</p>}
@@ -137,13 +137,14 @@ export default function OrderDetail({ order: o, orders, onOpen, onClose, refresh
               </tbody>
               <tfoot>
                 <tr><td colSpan={3}>Subtotal</td><td className="num">{money(o.subtotal ?? o.total - (o.fee || 0))}</td></tr>
+                {o.discount > 0 && <tr className="off"><td colSpan={3}>Menú gratis · {o.coupon}<small className="line-detail">Cupón {o.couponCode}</small></td><td className="num">−{money(o.discount)}</td></tr>}
                 {o.mode === 'delivery' && <tr><td colSpan={3}>Delivery</td><td className="num">{o.fee ? money(o.fee) : 'Gratis'}</td></tr>}
                 <tr className="tot"><td colSpan={3}>Total</td><td className="num">{money(o.total)}</td></tr>
               </tfoot>
             </table>
             <p className="muted">
-              Pago: {PAYMENT[o.payment] || o.payment} · {{ tarjeta: 'Tarjeta', yape: 'Yape', plin: 'Plin' }[o.method] || 'Tarjeta'}
-              {o.paymentRef && ` · ${o.paymentRef === 'manual' ? 'marcado a mano' : `Culqi ${o.paymentRef}`}`}
+              Pago: {PAYMENT[o.payment] || o.payment} · {{ tarjeta: 'Tarjeta', yape: 'Yape', plin: 'Plin', cupon: 'Cupón (nada que cobrar)' }[o.method] || 'Tarjeta'}
+              {o.paymentRef && o.paymentRef !== 'cupon' && ` · ${o.paymentRef === 'manual' ? 'marcado a mano' : `Culqi ${o.paymentRef}`}`}
             </p>
           </section>
 

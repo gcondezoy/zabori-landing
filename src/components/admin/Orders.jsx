@@ -7,13 +7,14 @@ import { todayLima } from '../../lib/promos'
 import { inRange, ordersCSV, download, timeAgo } from '../../lib/stats'
 import { money } from '../../config/site'
 import { slotLabel } from '../../lib/availability'
-import { RangeTabs, StatusPill, PayPill } from './ui'
+import { GiftPill, RangeTabs, StatusPill, PayPill } from './ui'
 import OrderDetail from './OrderDetail'
 import Kitchen from './Kitchen'
 
 const VIEWS = [
   { id: 'activos', label: 'En curso', test: isOpen },
   { id: 'cobrar', label: 'Por cobrar', test: isUnpaid },
+  { id: 'gratis', label: 'Con menú gratis', test: (o) => Boolean(o.coupon) },
   { id: 'entregados', label: 'Entregados', test: (o) => o.status === 'entregado' },
   { id: 'cancelados', label: 'Cancelados', test: (o) => o.status === 'cancelado' },
   { id: 'todos', label: 'Todos', test: () => true },
@@ -134,7 +135,7 @@ export default function Orders({ orders, refresh, focusCode, onFocusDone }) {
           </div>
 
           <div className="tabs">
-            {VIEWS.map((v) => (
+            {VIEWS.filter((v) => v.id !== 'gratis' || view === 'gratis' || base.some(v.test)).map((v) => (
               <button key={v.id} className={view === v.id ? 'tab on' : 'tab'} onClick={() => setView(v.id)}>
                 {v.label} ({base.filter(v.test).length})
               </button>
@@ -176,7 +177,7 @@ export default function Orders({ orders, refresh, focusCode, onFocusDone }) {
                             {o.notes && <em>“{o.notes}”</em>}
                           </td>
                           <td className="c-total num"><b>{money(o.total)}</b>{together.length > 1 && <span className="sub">Un pago de {money(totalOf(together))} por {together.length} días</span>}</td>
-                          <td className="c-state"><PayPill payment={o.payment} method={o.method} />{!isOpen(o) && <StatusPill status={o.status} />}</td>
+                          <td className="c-state"><GiftPill order={o} />{o.method !== 'cupon' && <PayPill payment={o.payment} method={o.method} />}{!isOpen(o) && <StatusPill status={o.status} />}</td>
                           <td className="c-act" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                             {(isUnpaid(o) || isOpen(o)) && (
                               <button className={`btn small ${isUnpaid(o) ? 'primary' : 'ghost'}`} disabled={!!busyCode} onClick={() => advance(o)}

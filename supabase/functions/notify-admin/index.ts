@@ -85,16 +85,17 @@ Deno.serve(async (req) => {
   if (!order || !ids.length) return json({ ok: true })
 
   const { data: devices } = await db.from('admin_devices').select('id, endpoint, p256dh, auth').in('user_id', ids)
+  const free = order.payment_method === 'cupon' // el cupón cubre todo: no hay nada que cobrar
   const units = (order.order_items || []).reduce((n, i) => n + i.qty, 0)
   // Sin nombre, celular ni dirección: el aviso se ve con la pantalla bloqueada
   await send(devices || [], {
     kind: 'admin',
-    title: `Nuevo pedido · S/ ${Number(order.total).toFixed(2)}`,
+    title: free ? 'Nuevo pedido · Menú gratis' : `Nuevo pedido · S/ ${Number(order.total).toFixed(2)}`,
     body: [
       `${units} ${units === 1 ? 'producto' : 'productos'}`,
       order.mode === 'recojo' ? 'Recojo' : 'Delivery',
       [dayText(order.delivery_date), slotText(order.delivery_slot)].filter(Boolean).join(' '),
-      `Falta confirmar ${PAY[order.payment_method] || 'el pago'}`,
+      free ? 'Con cupón, nada que cobrar' : `Falta confirmar ${PAY[order.payment_method] || 'el pago'}`,
     ].filter(Boolean).join(' · '),
     code: order.code,
     url: `/#/admin?pedido=${order.code}`,

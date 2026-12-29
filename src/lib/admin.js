@@ -3,6 +3,8 @@
 import { supabase, supabaseConfigurado } from './supabase'
 import { money } from '../config/site'
 import { dayTitle } from './week'
+import { allPages } from './pages'
+import { freeLocalCoupon } from './coupons'
 
 const LOCAL_KEY = 'zabori-orders'
 
@@ -80,20 +82,8 @@ export async function marketingContacts() {
 
 // Pedido normalizado:
 // { id, code, userId, name, phone, email, mode, address, notes, subtotal, fee, total,
-//   status, payment, paymentRef, createdAt, history: [{ type, value, at }], items: [{ name, qty, price }] }
+//   coupon, couponCode, discount, status, payment, paymentRef, createdAt, history: [{ type, value, at }], items: [{ name, qty, price }] }
 export const RECENT_DAYS = 35 // cubre los reportes de 30 días sin descargar todo el historial
-const PAGE_SIZE = 1000 // Supabase devuelve como máximo 1000 filas por consulta
-
-// Trae todas las páginas. Termina con una página vacía (no con una corta) por si el proyecto tiene un máximo menor.
-export async function allPages(fetchPage) {
-  const rows = []
-  for (;;) {
-    const page = await fetchPage(rows.length, rows.length + PAGE_SIZE - 1)
-    if (!page.length) return rows
-    rows.push(...page)
-  }
-}
-
 // Por defecto trae los últimos RECENT_DAYS días; `all` trae todo el historial y `changedSince` solo lo que
 // cambió desde esa hora, para que actualizar el panel cada pocos segundos casi no gaste tráfico.
 export async function listOrders({ changedSince, all } = {}) {
@@ -102,7 +92,7 @@ export async function listOrders({ changedSince, all } = {}) {
     const fetchPage = async (from, to) => {
       let query = supabase
         .from('orders')
-        .select('id, code, user_id, customer_name, phone, email, mode, address, lat, lng, notes, subtotal, delivery_fee, total, status, payment_status, payment_method, payment_ref, history, created_at, updated_at, delivery_date, delivery_slot, group_id, order_items(item_id, name, detail, qty, price)')
+        .select('id, code, user_id, customer_name, phone, email, mode, address, lat, lng, notes, subtotal, delivery_fee, total, status, payment_status, payment_method, payment_ref, history, created_at, updated_at, delivery_date, delivery_slot, group_id, discount, coupon_code, coupon_name, order_items(item_id, name, detail, qty, price)')
       if (changedSince) query = query.gt('updated_at', changedSince)
       else if (!all) query = query.gte('created_at', since)
       const { data, error } = await query.order('created_at', { ascending: false }).order('id').range(from, to)
@@ -116,6 +106,7 @@ export async function listOrders({ changedSince, all } = {}) {
       fee: Number(o.delivery_fee), total: Number(o.total), status: o.status, payment: o.payment_status, method: o.payment_method || 'tarjeta',
       paymentRef: o.payment_ref, createdAt: o.created_at, updatedAt: o.updated_at, history: o.history || [],
       deliveryDate: o.delivery_date, deliverySlot: o.delivery_slot, groupId: o.group_id,
+      discount: Number(o.discount) || 0, couponCode: o.coupon_code || '', coupon: o.coupon_name || '',
       items: o.order_items.map((i) => ({ itemId: i.item_id, name: i.name, detail: i.detail || '', qty: i.qty, price: Number(i.price) })),
     })))
   }
@@ -123,7 +114,8 @@ export async function listOrders({ changedSince, all } = {}) {
     id: o.code, code: o.code, userId: o.userId, name: o.name, phone: o.phone, email: o.email,
     mode: o.mode, address: o.address, lat: o.lat ?? null, lng: o.lng ?? null, notes: o.notes, subtotal: o.subtotal, fee: o.fee, total: o.total,
     status: o.status, payment: o.payment || 'pendiente', method: o.paymentMethod || 'tarjeta', paymentRef: o.paymentRef || null,
-    createdAt: o.createdAt, history: o.history || [], deliveryDate: o.deliveryDate || null, deliverySlot: o.deliverySlot || null, groupId: o.groupId || null, items: o.items,
+    createdAt: o.createdAt, history: o.history || [], deliveryDate: o.deliveryDate || null, deliverySlot: o.deliverySlot || null, groupId: o.groupId || null,
+    discount: o.discount || 0, couponCode: o.couponCode || '', coupon: o.coupon || '', items: o.items,
   }))
 }
 
@@ -157,6 +149,7 @@ export async function updateOrder(order, fields) {
     return
   }
   const at = new Date().toISOString()
+  if (fields.status === 'cancelado' && order.couponCode) freeLocalCoupon(order.code)
   writeLocal(readLocal().map((o) => {
     if (o.code !== order.code) return o
     const history = [...(o.history || [])]

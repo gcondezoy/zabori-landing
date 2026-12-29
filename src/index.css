@@ -1856,3 +1856,52 @@ button.en-card:active:not(:disabled) { transform: scale(.98); }
   .otable .c-total, .otable .c-code { max-width: 170px; }
   .otable .c-act .btn { width: 100%; margin-top: 4px; }
 }
+
+/* Cupón de menú gratis al pagar */
+.coupon { display: grid; gap: 6px; }
+.coupon-open { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
+.coupon-row { display: flex; gap: 8px; align-items: stretch; }
+.coupon-row input { flex: 1; min-width: 0; text-transform: uppercase; }
+.coupon-row input::placeholder { text-transform: none; }
+.coupon-auth { margin: 0; font-size: .88rem; }
+.coupon.on { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #dcf3e3; color: #145c2e; }
+.coupon.on small { display: block; font-size: .82rem; letter-spacing: .03em; }
+/* El importe nunca se parte en dos líneas */
+.summary .row > :last-child { white-space: nowrap; }
+.summary .off { color: #145c2e; font-weight: 700; }
+
+/* Panel: pedidos con menú gratis y lista de cupones */
+.p-gift { display: inline-flex; align-items: center; gap: 4px; background: var(--yellow); color: var(--ink); }
+.gift-note { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; padding: 12px 14px; border-radius: 12px; background: #fff3cf; color: #5a3a00; font-size: .95rem; }
+.gift-note svg { flex: none; }
+.d-items .off td { color: #145c2e; }
+.k-gifts { background: #fff3cf; }
+.k-gifts h4 { color: #6b3d00; }
+.k-gifts p { margin: 0 0 4px; font-size: .95rem; }
+.cp-head { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+.cp-add { display: grid; gap: 12px; justify-items: start; margin-bottom: 16px; }
+.cp-add label { display: grid; gap: 6px; width: 100%; font-weight: 600; font-size: .92rem; }
+.cp-add small { font-weight: 400; }
+.cp-add textarea, .cp-add input { width: 100%; min-width: 0; padding: 9px 11px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-weight: 500; color: var(--ink); }
+.cp-add input { max-width: 140px; }
+.cp-add p { margin: 0; }
+.cp-list { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; }
+.cp-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 100px 230px; align-items: center; gap: 12px; padding: 10px 14px; }
+.cp-row + .cp-row { border-top: 1px solid var(--line); }
+.cp-who { min-width: 0; overflow-wrap: anywhere; }
+.cp-who small { display: block; color: var(--muted); font-size: .82rem; }
+.cp-code { justify-self: start; padding: 6px 0; border: 0; background: none; font: inherit; font-weight: 700; font-size: .92rem; letter-spacing: .03em; color: var(--red); cursor: pointer; white-space: nowrap; }
+.cp-row > .pill { justify-self: start; }
+.cp-act { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.cp-sent { background: #dfeef1; color: #034d5b; }
+.cp-used { background: #d3ead0; color: #23511a; }
+@media (max-width: 1000px) {
+  .cp-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 14px; }
+  .cp-row > .pill { justify-self: end; grid-column: 2; grid-row: 1; }
+  .cp-code { grid-column: 1; grid-row: 2; }
+  .cp-act { grid-column: 2; grid-row: 2; }
+}
+@media (max-width: 480px) {
+  .cp-act { grid-column: 1 / -1; grid-row: 3; justify-content: space-between; }
+  .cp-act .btn { flex: 1; justify-content: center; }
+}

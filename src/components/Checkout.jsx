@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { X, CreditCard, WhatsappLogo, Copy, Check, MapTrifold, Storefront } from '@phosphor-icons/react'
+import { X, CreditCard, WhatsappLogo, Copy, Check, MapTrifold, Storefront, Ticket } from '@phosphor-icons/react'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
-import { createOrders } from '../lib/orders'
+import { createOrders, feeFor } from '../lib/orders'
+import { checkCoupon, menuDates, menuValue } from '../lib/coupons'
 import { culqiConfigurado, pedirToken, cobrar } from '../lib/culqi'
 import { zaboriWhatsapp, rememberOrder } from '../lib/whatsapp'
 import { money, site } from '../config/site'
@@ -53,6 +54,39 @@ function SlotPicker({ mode, day, slots, value, onChange, avail, onRetry }) {
   )
 }
 
+// Cupón de menú gratis: se revisa al aplicarlo y otra vez en el servidor al confirmar
+function CouponField({ user, coupon, value, onChange, onApply, onRemove, onAuth, busy, err }) {
+  const [open, setOpen] = useState(Boolean(value))
+  if (coupon) {
+    return (
+      <div className="coupon on" role="status">
+        <Ticket size={24} weight="fill" />
+        <span><b>Menú gratis para {whenText(coupon.date)}</b><small>{coupon.code}</small></span>
+        <button type="button" className="link" onClick={onRemove}>Quitar</button>
+      </div>
+    )
+  }
+  if (!open) return <button type="button" className="link coupon-open" onClick={() => setOpen(true)}><Ticket size={18} /> Tengo un cupón</button>
+  return (
+    <div className="coupon">
+      <label htmlFor="co-coupon">Cupón</label>
+      <div className="coupon-row">
+        <input id="co-coupon" value={value} onChange={(e) => onChange(e.target.value)} placeholder="ZABORI-" autoCapitalize="characters" autoComplete="off" spellCheck={false}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (user && value.trim()) onApply() } }} />
+        {user && <button type="button" className="btn ghost small" disabled={busy || !value.trim()} onClick={onApply}>{busy ? 'Revisando…' : 'Aplicar'}</button>}
+      </div>
+      {!user && (
+        <p className="coupon-auth">
+          Para usar tu cupón necesitas una cuenta.{' '}
+          <button type="button" className="link" onClick={() => onAuth('registro')}>Crear cuenta</button>{' · '}
+          <button type="button" className="link" onClick={() => onAuth('login')}>Iniciar sesión</button>
+        </p>
+      )}
+      {err && <p className="form-err" role="alert">{err}</p>}
+    </div>
+  )
+}
+
 // En el mensaje va siempre la fecha: 'hoy' o 'mañana' cambian al día siguiente
 const whenOf = (date) => `el ${dayLabel(date)}`
 
@@ -96,7 +130,7 @@ function WalletPay({ done }) {
 }
 
 export default function Checkout() {
-  const { checkout, setCheckout, lines, days, subtotal, deliveryFor, hasIssues, clear } = useCart()
+  const { checkout, setCheckout, lines, days, subtotal, hasIssues, clear } = useCart()
   const { user, setModal, saveProfile } = useAuth()
   const { avail, catalogFor, refreshAvail } = useMenu()
   const [f, setF] = useState(empty)
@@ -105,6 +139,30 @@ export default function Checkout() {
   const [done, setDone] = useState(null)
   const [err, setErr] = useState('')
   const [pending, setPending] = useState(null) // pedido ya creado, esperando el cobro con tarjeta
+
+  const [code, setCode] = useState('') // lo que se escribe en el cupón
+  const [coupon, setCoupon] = useState(null) // cupón aceptado: { code, name, date }
+  const [couponErr, setCouponErr] = useState('')
+  const [checking, setChecking] = useState(false)
+  const resume = useRef(false) // salió a iniciar sesión: al volver se abre de nuevo su pedido
+
+  useEffect(() => {
+    if (user && resume.current) { resume.current = false; setCheckout(true) }
+    if (!user) setCoupon(null) // el cupón es de la cuenta
+  }, [user, setCheckout])
+
+  const applyCoupon = useCallback(async (text) => {
+    setChecking(true); setCouponErr('')
+    try { setCoupon(await checkCoupon(text, days, user?.id)) } catch (e) { setCoupon(null); setCouponErr(e.message) } finally { setChecking(false) }
+  }, [days, user])
+
+  // Si cambian los días con menú, el cupón puede pasar a otro día o dejar de valer
+  const withMenu = menuDates(days).join()
+  const checkedFor = useRef('')
+  useEffect(() => {
+    if (coupon && checkedFor.current !== withMenu) applyCoupon(coupon.code)
+    checkedFor.current = withMenu
+  }, [withMenu, coupon, applyCoupon])
 
   // Al abrir el checkout con sesión iniciada, se completan los datos guardados
   useEffect(() => {
@@ -158,16 +216,19 @@ export default function Checkout() {
   if (!shown) return null
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  const fee = deliveryFor(f.mode)
-  const total = subtotal + fee
+  const offOf = (d) => (coupon?.date === d.date ? menuValue(d) : 0)
+  const discount = days.reduce((s, d) => s + offOf(d), 0)
+  const fee = days.reduce((s, d) => s + feeFor(f.mode, d.subtotal, offOf(d)), 0)
+  const total = subtotal - discount + fee
+  const free = total === 0 && subtotal > 0 // el cupón cubre todo
   const many = days.length > 1
   // La tarjeta se cobra pedido por pedido: con varios días se paga con Yape o Plin
   const payOptions = PAY_OPTIONS.filter((o) => !many || o.id !== 'tarjeta')
   const payMethod = payOptions.some((o) => o.id === method) ? method : payOptions[0].id
-  const card = payMethod === 'tarjeta'
+  const card = !free && payMethod === 'tarjeta'
 
   const close = () => setCheckout(false)
-  const openAuth = (m) => { setCheckout(false); setModal(m) }
+  const openAuth = (m) => { resume.current = true; setCheckout(false); setModal(m) }
   const goTrack = () => { close(); window.location.hash = '#/seguir' }
 
   const finish = (order) => {
@@ -177,6 +238,7 @@ export default function Checkout() {
     setPending(null)
     clear()
     setF(empty)
+    setCoupon(null); setCode('')
   }
 
   // Abre Culqi, tokeniza la tarjeta y pide al servidor que cobre el pedido.
@@ -201,12 +263,12 @@ export default function Checkout() {
     setPaying(true)
     try {
       const deliver = f.mode === 'delivery'
-      const form = { ...f, address: deliver ? f.address : '', lat: deliver ? f.lat : null, lng: deliver ? f.lng : null, email: card ? f.email : '', terms_version: LEGAL_VERSION, payment_method: payMethod }
+      const form = { ...f, address: deliver ? f.address : '', lat: deliver ? f.lat : null, lng: deliver ? f.lng : null, email: card ? f.email : '', terms_version: LEGAL_VERSION, payment_method: payMethod, coupon: coupon?.code || '' }
       const orders = await createOrders(form, days, user?.id)
       if (user && f.mode === 'delivery' && f.address && f.address !== user.address) {
         saveProfile({ address: f.address, lat: f.lat, lng: f.lng }).catch(() => {})
       }
-      const order = { orders, total: orders.reduce((s, o) => s + o.total, 0), mode: f.mode, email: f.email, phone: f.phone, method: payMethod }
+      const order = { orders, total: orders.reduce((s, o) => s + o.total, 0), mode: f.mode, email: f.email, phone: f.phone, method: orders.every((o) => o.total === 0) ? 'cupon' : payMethod }
       refreshAvail()
       if (!card) {
         // Yape/Plin: se paga fuera y se confirma en el panel
@@ -218,13 +280,15 @@ export default function Checkout() {
       }
     } catch (error) {
       setErr(error.message || 'No pudimos registrar tu pedido. Inténtalo de nuevo.')
+      if (coupon) applyCoupon(coupon.code) // si el cupón ya no vale, se quita y se dice por qué
       refreshAvail() // pudo llenarse el horario o agotarse un plato
     } finally {
       setPaying(false)
     }
   }
 
-  const wallet = done && done.method !== 'tarjeta'
+  const wallet = done && ['yape', 'plin'].includes(done.method)
+  const gift = done?.method === 'cupon'
 
   return (
     <div className={`overlay center${leaving ? ' leaving' : ''}`} onClick={close}>
@@ -236,12 +300,12 @@ export default function Checkout() {
               <circle cx="28" cy="28" r="26" />
               <path d="M16 29l8 8 16-17" pathLength="1" />
             </svg>
-            <h3>{done.orders.length > 1 ? `¡${done.orders.length} días registrados!` : wallet ? '¡Pedido registrado!' : '¡Pedido recibido!'}</h3>
+            <h3>{done.orders.length > 1 ? `¡${done.orders.length} días registrados!` : gift ? '¡Tu menú gratis está confirmado!' : wallet ? '¡Pedido registrado!' : '¡Pedido recibido!'}</h3>
             <ul className="done-orders">
               {done.orders.map((o) => (
                 <li key={o.code}>
                   <span><b>{dayTitle(o.date)}</b><small>{slotLabel(o.slot)}</small></span>
-                  <span><b>{o.code}</b><small>{money(o.total)}</small></span>
+                  <span><b>{o.code}</b><small>{o.total === 0 ? 'Gratis' : money(o.total)}</small></span>
                 </li>
               ))}
             </ul>
@@ -253,7 +317,7 @@ export default function Checkout() {
             {wallet ? <WalletPay done={done} /> : (
               <>
                 <p>Te avisaremos cuando tu pedido esté entregado.</p>
-                <p className="demo-note">Pago con tarjeta confirmado. Gracias por tu compra.</p>
+                <p className="demo-note">{gift ? 'No tienes que pagar nada: tu cupón cubre todo.' : 'Pago con tarjeta confirmado. Gracias por tu compra.'}</p>
                 <a className="btn wa block" target="_blank" rel="noreferrer"
                   href={zaboriWhatsapp(`Hola, acabo de hacer el pedido ${done.orders[0].code}. Les escribo por si necesitan algún dato.`)}>
                   <WhatsappLogo size={20} weight="fill" /> Seguir mi pedido por WhatsApp
@@ -321,7 +385,10 @@ export default function Checkout() {
                 onChange={(id) => chooseSlot(d.date, id)} />
             ))}
 
-            <fieldset className="paymethod">
+            <CouponField user={user} coupon={coupon} value={code} busy={checking} err={couponErr} onAuth={openAuth}
+              onChange={(v) => { setCode(v); setCouponErr('') }} onApply={() => applyCoupon(code)} onRemove={() => { setCoupon(null); setCode('') }} />
+
+            {!free && <fieldset className="paymethod">
               <legend>¿Cómo pagas?</legend>
               <div className="pm-options">
                 {payOptions.map(({ id, label, logo, icon: Icon }) => (
@@ -334,7 +401,7 @@ export default function Checkout() {
                   </label>
                 ))}
               </div>
-            </fieldset>
+            </fieldset>}
 
             {card && (
               <label>Correo
@@ -346,6 +413,7 @@ export default function Checkout() {
               {many ? days.map((d) => (
                 <div className="row" key={d.date}><span>{dayTitle(d.date)} · {d.lines.reduce((s, l) => s + l.n, 0)} {d.lines.reduce((s, l) => s + l.n, 0) === 1 ? 'producto' : 'productos'}</span><span>{money(d.subtotal)}</span></div>
               )) : <div className="row"><span>Subtotal</span><span>{money(subtotal)}</span></div>}
+              {discount > 0 && <div className="row off"><span>Menú gratis{many && ` para ${whenText(coupon.date)}`}</span><span>−{money(discount)}</span></div>}
               {f.mode === 'delivery' && (
                 <div className="row"><span>Delivery{many && ` · ${days.length} entregas`}</span><span>{fee ? money(fee) : 'Gratis'}</span></div>
               )}
@@ -356,7 +424,7 @@ export default function Checkout() {
             </div>
 
             <div className="card-demo">
-              {!card
+              {free ? 'Tu cupón cubre todo el pedido: no tienes que pagar nada.' : !card
                 ? `Al confirmar te mostramos el QR de ${site.wallets[payMethod].label} para pagar${many ? ' todo junto' : ''}.`
                 : 'Pago seguro con tarjeta a través de Culqi. Tus datos de tarjeta no pasan por Zabori.'}
             </div>
@@ -365,8 +433,8 @@ export default function Checkout() {
               <span>Acepto los <a href="#/terminos" target="_blank" rel="noreferrer">Términos y Condiciones</a> y la <a href="#/privacidad" target="_blank" rel="noreferrer">Política de Privacidad</a>.</span>
             </label>
             {err && <p className="form-err" role="alert">{err}</p>}
-            <button className="btn primary block" disabled={paying || hasIssues || days.some((d) => !catalogFor(d.date).slots.some((s) => s.status === 'open'))}>
-              {paying ? 'Procesando…' : card ? `Pagar ${money(total)}` : `Confirmar pedido · ${money(total)}`}
+            <button className="btn primary block" disabled={paying || checking || hasIssues || days.some((d) => !catalogFor(d.date).slots.some((s) => s.status === 'open'))}>
+              {paying ? 'Procesando…' : card ? `Pagar ${money(total)}` : free ? 'Confirmar pedido gratis' : `Confirmar pedido · ${money(total)}`}
             </button>
             </div>
           </form>

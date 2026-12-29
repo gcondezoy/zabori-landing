@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Gift } from '@phosphor-icons/react'
 import { byDelivery, isOpen, isUnpaid } from '../../lib/admin'
 import { inRange, summarize, salesSeries, topItems, timeAgo } from '../../lib/stats'
 import { money } from '../../config/site'
@@ -27,10 +28,14 @@ export default function Dashboard({ orders, onOpen }) {
       <div className="kpis">
         <Kpi label="Ventas" value={money(s.sales)} sub={`${s.count} pedido${s.count === 1 ? '' : 's'}`} />
         <Kpi label="Cobrado" value={money(s.paid)} sub={s.pending > 0 ? `${money(s.pending)} por cobrar` : 'Todo cobrado'} />
-        <Kpi label="Ticket promedio" value={money(s.avg)} sub={`${s.dishes} platos vendidos`} />
+        <Kpi label="Ticket promedio" value={money(s.avg)} sub={`${s.dishes} plato${s.dishes === 1 ? '' : 's'} vendido${s.dishes === 1 ? '' : 's'}`} />
         <Kpi label="Delivery / Recojo" value={`${pct(s.delivery, s.count)}% / ${pct(s.recojo, s.count)}%`}
           sub={`${s.delivery} delivery · ${s.recojo} recojo${s.cancelled ? ` · ${s.cancelled} cancelado${s.cancelled > 1 ? 's' : ''}` : ''}`} />
       </div>
+
+      {s.gifts > 0 && (
+        <p className="gift-note"><Gift size={20} weight="fill" /> <span><b>{s.gifts === 1 ? '1 menú gratis' : `${s.gifts} menús gratis`}</b> con cupón, por un valor de {money(s.giftValue)}. No {s.gifts === 1 ? 'se suma' : 'se suman'} a Ventas ni a platos vendidos.</span></p>
+      )}
 
       <div className="dash-grid">
         <div className="panel-card wide">

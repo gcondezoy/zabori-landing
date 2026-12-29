@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Bell, CalendarBlank, ChartBar, Clock, ForkKnife, Megaphone, Receipt, Users, BookOpen, BookOpenText, SignOut, Database, Trash } from '@phosphor-icons/react'
+import { ArrowLeft, Bell, CalendarBlank, ChartBar, Clock, ForkKnife, Megaphone, Receipt, Ticket, Users, BookOpen, BookOpenText, SignOut, Database, Trash } from '@phosphor-icons/react'
 import { useAuth } from '../../context/AuthContext'
 import { useMenu } from '../../context/MenuContext'
 import { seedDemoOrders, clearDemoOrders } from '../../lib/demoData'
@@ -13,6 +13,7 @@ import MenuAdmin from './MenuAdmin'
 import WeekAdmin from './WeekAdmin'
 import BuildAdmin from './BuildAdmin'
 import PromosAdmin from './PromosAdmin'
+import CuponesAdmin from './CuponesAdmin'
 import CuposAdmin from './CuposAdmin'
 import ReclamosAdmin from './ReclamosAdmin'
 import AdminPush from './AdminPush'
@@ -34,6 +35,7 @@ const SECTIONS = [
   { id: 'arma', label: 'Arma tu plato', icon: ForkKnife },
   { id: 'carta', label: 'Carta', icon: BookOpen },
   { id: 'promos', label: 'Promociones', icon: Megaphone },
+  { id: 'cupones', label: 'Cupones', icon: Ticket },
   { id: 'reclamos', label: 'Reclamaciones', icon: BookOpenText },
 ]
 
@@ -238,6 +240,7 @@ export default function AdminApp() {
         {section === 'arma' && <BuildAdmin orders={data.orders} />}
         {section === 'carta' && <MenuAdmin orders={data.orders} />}
         {section === 'promos' && <PromosAdmin />}
+        {section === 'cupones' && <CuponesAdmin onOpen={openOrder} />}
         {section === 'reclamos' && <ReclamosAdmin onChange={refreshClaims} />}
         {supabaseConfigurado && data.history !== 'all' && ['resumen', 'pedidos', 'clientes'].includes(section) && (
           <div className="history-bar">

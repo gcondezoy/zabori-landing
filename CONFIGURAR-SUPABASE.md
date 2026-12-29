@@ -147,6 +147,16 @@ Hay que correr una vez `supabase/etapa-15-pedir-por-dia.sql` **antes** de public
 - Los tápers ya no se eligen ni se cobran. Las opciones antiguas del grupo `taper` siguen en la base por los pedidos anteriores, pero la web no las muestra.
 - No volver a correr solas las etapas 11 a 14: reemplazan funciones por versiones sin fecha.
 
+## Cupones de menú gratis (etapa 16)
+
+Hay que correr una vez `supabase/etapa-16-cupones.sql` **antes** de publicar la web nueva (la anterior sigue funcionando con él) y volver a desplegar `notify-admin`.
+
+- Panel → **Cupones**: se crea la promoción (nombre, hasta cuándo vale, máximo por día) y los códigos, uno por persona. "Enviar" abre WhatsApp con el mensaje listo.
+- El cliente necesita una cuenta. El cupón cubre un menú del día; el delivery y lo demás se cobran. Es de un solo uso y uno por cuenta en cada promoción. Si se cancela el pedido, el cupón queda libre.
+- El descuento lo decide `create_order()`. El pedido guarda `discount`, `coupon_code` y `coupon_name`; si no queda nada por cobrar, entra pagado con `payment_method = 'cupon'`.
+- `coupons` tiene nombres y celulares: solo la puede leer el panel.
+- No volver a correr sola la etapa 15: reemplaza `create_order()` por la versión sin cupones.
+
 ## Menú semanal: un plato es una sola ficha
 
 Un plato puede salir varios días y todos usan la misma ficha. Al editarlo con el lápiz en **Menú semanal**, el panel pregunta si el cambio es **solo ese día** (crea una ficha propia para ese día) o **todos los días que sale**. Desde **Carta** siempre cambia en todos. Crear un plato con un nombre que ya existe agrega el existente, sin duplicarlo.

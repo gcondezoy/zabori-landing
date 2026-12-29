@@ -7,6 +7,7 @@ export const METHODS = {
   tarjeta: 'Tarjeta',
   yape: 'Yape',
   plin: 'Plin',
+  cupon: 'Cupón de menú gratis',
 }
 
 // Para "Sigue tu pedido": este navegador recuerda el último pedido hasta un día después de su entrega (no va en la URL),

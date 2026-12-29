@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react'
 import { useMenu } from './MenuContext'
 import { CART_PREFIX, ENTRADA_SEP, idsFromKey, chosen, missingGroup, buildDetail, buildPrice, needsPick } from '../lib/build'
-import { feeFor } from '../lib/orders'
 import { todayLima } from '../lib/promos'
 import { whenText } from '../lib/week'
 
@@ -120,7 +119,6 @@ export function CartProvider({ children }) {
       lines, days, room, lineIssue, canAddLine,
       subtotal: days.reduce((s, d) => s + d.subtotal, 0),
       count: lines.reduce((s, l) => s + l.n, 0),
-      deliveryFor: (mode) => days.reduce((s, d) => s + feeFor(mode, d.subtotal), 0),
       hasIssues: days.some((d) => d.issue) || lines.some(lineIssue),
       // Las claves sin fecha se refieren al día que se está viendo en la carta
       add: (key, times = 1) => { for (let i = 0; i < times; i++) dispatchAdd(key) },

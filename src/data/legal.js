@@ -3,7 +3,7 @@
 // Al cambiar un texto, subir LEGAL_VERSION: cada pedido y cuenta guarda la versión que aceptó.
 import { money, site } from '../config/site'
 
-export const LEGAL_VERSION = '2026-12-28'
+export const LEGAL_VERSION = '2026-12-28.2'
 
 const data = site.legal
 const pending = (value, label) => value || `[[${label}]]`
@@ -40,6 +40,10 @@ export const LEGAL_PAGES = {
       ] },
       { title: 'Pagos', blocks: [
         'Con Yape o Plin, pagas con el QR que te mostramos y envías la captura por WhatsApp. Preparamos tu pedido cuando confirmamos el pago.',
+      ] },
+      { title: 'Cupones de menú gratis', blocks: [
+        'Algunas personas reciben de nosotros un cupón para un menú del día gratis. Se usa una sola vez, al pagar en la web con tu cuenta, y es uno por persona. Cubre un menú con su entrada, segundo y bebida; no incluye el delivery ni otros productos.',
+        'Vale hasta la fecha que te indicamos y puede haber un máximo de menús gratis por día. No se cambia por dinero. Si cancelamos tu pedido, puedes volver a usarlo mientras siga vigente.',
       ] },
       { title: 'Cancelaciones, cambios y reembolsos', blocks: [
         'Puedes cancelar o cambiar tu pedido escribiéndonos por WhatsApp antes de que empecemos a prepararlo. En ese caso te devolvemos lo pagado. Una vez en preparación, ya no se puede cancelar ni cambiar.',

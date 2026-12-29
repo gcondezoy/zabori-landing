@@ -1,16 +1,20 @@
 import { useState } from 'react'
+import { Gift } from '@phosphor-icons/react'
 import { STATUS, PAYMENT } from '../../lib/admin'
 import { RANGES } from '../../lib/stats'
 import { money } from '../../config/site'
 
 export const StatusPill = ({ status }) => <span className={`pill s-${status}`}>{STATUS[status] || status}</span>
-const METHOD_LABEL = { tarjeta: 'Tarjeta', yape: 'Yape', plin: 'Plin' }
+const METHOD_LABEL = { tarjeta: 'Tarjeta', yape: 'Yape', plin: 'Plin', cupon: 'Cupón' }
 // Estado del pago + medio (Yape/Plin pendientes se confirman a mano: "Por confirmar")
 export const PayPill = ({ payment, method }) => {
   const wallet = method === 'yape' || method === 'plin'
   const label = wallet && payment === 'pendiente' ? 'Por confirmar' : PAYMENT[payment] || payment
   return <span className={`pill p-${payment}`}>{label}{method ? ` · ${METHOD_LABEL[method] || method}` : ''}</span>
 }
+
+// Pedido con un menú gratis (cupón): se distingue de los que se cobran completos
+export const GiftPill = ({ order }) => (order.coupon ? <span className="pill p-gift"><Gift size={13} weight="fill" /> Menú gratis · {order.coupon}</span> : null)
 
 // Mientras una sección carga sus datos, o si no pudo cargarlos
 export const LoadState = ({ err, onRetry }) => (err
