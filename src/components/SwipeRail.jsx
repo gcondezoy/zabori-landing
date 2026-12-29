@@ -1,11 +1,9 @@
 import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { CaretLeft, CaretRight } from '@phosphor-icons/react'
 
 // Fila que se desliza con el dedo, con puntos de posición. Si todo cabe en pantalla, no muestra controles.
-// arrows: agrega flechas para quienes usan mouse.
-export default function SwipeRail({ className, wrapClass = '', label, arrows = false, children }) {
+export default function SwipeRail({ className, wrapClass = '', label, children }) {
   const ref = useRef(null)
-  const [pos, setPos] = useState({ index: 0, count: 1, start: true, end: true })
+  const [pos, setPos] = useState({ index: 0, count: 1 })
   const n = Children.count(children)
   const order = Children.toArray(children).map((c) => c.key).join()
 
@@ -15,14 +13,12 @@ export default function SwipeRail({ className, wrapClass = '', label, arrows = f
     const el = ref.current
     if (!el) return
     const room = el.scrollWidth - el.clientWidth
-    if (room <= 1) { setPos({ index: 0, count: 1, start: true, end: true }); return }
+    if (room <= 1) { setPos({ index: 0, count: 1 }); return }
     const step = stepOf(el)
     const count = Math.ceil(room / step) + 1 // posiciones posibles: en computadora se ven varias tarjetas a la vez
     setPos({
       index: Math.min(count - 1, Math.round(el.scrollLeft / step)),
       count,
-      start: el.scrollLeft <= 4,
-      end: el.scrollLeft >= room - 4,
     })
   }, [])
 
@@ -55,12 +51,6 @@ export default function SwipeRail({ className, wrapClass = '', label, arrows = f
   return (
     <div className={`b-rail-wrap ${wrapClass}`.trim()}>
       <div ref={ref} className={`${className} b-rail`} role="group" aria-label={label}>{children}</div>
-      {arrows && pos.count > 1 && (
-        <>
-          <button type="button" className="rail-arrow prev" disabled={pos.start} onClick={() => go(pos.index - 1)} aria-label="Ver anteriores"><CaretLeft size={20} weight="bold" /></button>
-          <button type="button" className="rail-arrow next" disabled={pos.end} onClick={() => go(pos.index + 1)} aria-label="Ver más"><CaretRight size={20} weight="bold" /></button>
-        </>
-      )}
       {pos.count > 1 && (
         <div className="b-rail-nav">
           <div className="b-rail-dots">

@@ -31,7 +31,7 @@ function Card({ item, index }) {
   const n = countOf(item.id)
   return (
     <Reveal as="article" className={`card${soldOut ? ' sold-out' : ''}`} delay={Math.min(index, 2) * 70}>
-      <div className="card-img" style={{ background: item.tone }}>
+      <div className="card-img" style={item.img ? undefined : { background: item.tone }}>
         {item.img
           ? <img src={item.img} alt={item.name} loading="lazy" width="720" height="540" ref={markLoading} onLoad={markLoaded} onError={markLoaded} />
           : <ForkKnife size={34} weight="duotone" />}
@@ -152,7 +152,7 @@ export default function Menu() {
         {cat === 'menu' && hasMenus && <h3 className="menu-step">Elige tu segundo</h3>}
         {cat === 'arma' ? <BuildPlate /> : cat === 'menu' ? (
           <Reveal>
-            <SwipeRail className="grid menu-rail" wrapClass="menu-rail-wrap" label="Segundos del día" arrows>
+            <SwipeRail className="grid menu-rail" wrapClass="menu-rail-wrap" label="Segundos del día">
               {items.filter((i) => i.cat === cat).map((i, k) => <Card key={cat + i.id} item={i} index={k} />)}
             </SwipeRail>
           </Reveal>
