@@ -4,6 +4,7 @@ import { useMenu } from '../context/MenuContext'
 import { useCart } from '../context/CartContext'
 import { chosen, buildPrice, missingGroup, cartKey, parseId, sizeId, hasSizes, fromPrice } from '../lib/build'
 import { money } from '../config/site'
+import { whenText } from '../lib/week'
 import Reveal from './Reveal'
 import TaperView from './TaperView'
 import SwipeRail from './SwipeRail'
@@ -33,9 +34,9 @@ function SizedOption({ o, selected, onPick }) {
   )
 }
 
-// Arma tu plato: proteína por gramos, carbohidrato, verduras, el toque final y táper, con precio en vivo
+// Arma tu plato: proteína por gramos, carbohidrato, verduras y el toque final, con precio en vivo
 export default function BuildPlate() {
-  const { build } = useMenu()
+  const { build, date } = useMenu()
   const { add, setOpen } = useCart()
   const [sel, setSel] = useState([])
   const [qty, setQty] = useState(1)
@@ -85,12 +86,12 @@ export default function BuildPlate() {
     setQty(1)
   }
 
-  if (!build.available) return <p className="muted empty-box">Hoy no está disponible "Arma tu plato".</p>
+  if (!build.available) return <p className="muted empty-box">Por ahora no está disponible "Arma tu plato".</p>
 
   return (
     <div className="builder">
       <div className="b-steps">
-        <p className="b-intro"><ForkKnife size={18} weight="duotone" /><span>A tu medida: eliges la porción de proteína en gramos y todo llega en tu táper. Desde <b>{money(fromPrice(build))}</b>.</span></p>
+        <p className="b-intro"><ForkKnife size={18} weight="duotone" /><span>A tu medida: eliges la porción de proteína en gramos y lo que la acompaña. Desde <b>{money(fromPrice(build))}</b>.</span></p>
         {build.groups.map((g, gi) => {
           const opts = build.options.filter((o) => o.grp === g.id)
           if (!opts.length) return null
@@ -137,7 +138,7 @@ export default function BuildPlate() {
         <TaperView picked={picked} className="b-collage" />
         <TaperView picked={picked} small className="b-collage-sm" />
         {picked.length === 0
-          ? <p className="b-empty-note">Tu táper está vacío. Empieza por la proteína.</p>
+          ? <p className="b-empty-note">Tu plato está vacío. Empieza por la proteína.</p>
           : <p className="b-picked">{picked.map((o) => o.name).join(' · ')}</p>}
 
         <div className="b-total">
@@ -157,7 +158,7 @@ export default function BuildPlate() {
                 {next.min === 0 ? `Sigue: ${next.label}` : `Elige tu ${next.label.toLowerCase()}`}
               </button>
             )
-            : <button type="button" className="btn primary b-add" onClick={addToCart}>Agregar al carrito</button>}
+            : <button type="button" className="btn primary b-add" onClick={addToCart}>Agregar para {whenText(date)}</button>}
         </div>
 
         {sel.length > 0 && (

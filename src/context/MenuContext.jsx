@@ -3,7 +3,8 @@ import { supabaseConfigurado } from '../lib/supabase'
 import { loadMenu } from '../lib/menu'
 import { loadBuild } from '../lib/build'
 import { loadAvailability } from '../lib/availability'
-import { DEFAULT_DRINK, forDay, loadDrinks, loadWeek, menuDay } from '../lib/week'
+import { DEFAULT_DRINK, dowOf, forDay, loadDrinks, loadWeek, weekDates } from '../lib/week'
+import { todayLima } from '../lib/promos'
 import { items as seed, drinkSeed, weekSeed } from '../data/menu'
 import { buildSeed } from '../data/build'
 
@@ -11,24 +12,29 @@ const MenuContext = createContext(null)
 const AVAIL_MS = 60000
 const RETRY_MS = [2000, 5000, 15000, 30000]
 const DEMO = !supabaseConfigurado // los platos de ejemplo solo existen en el modo demo
+
+// Día que se abre primero: el más próximo con horarios libres
+const firstDate = (dates) => (dates.find((d) => !d.closed && !d.full) || dates.find((d) => !d.closed) || dates[0])?.date || todayLima()
 const EMPTY_BUILD = { ...buildSeed, groups: [], options: [], available: false }
 
 export function MenuProvider({ children }) {
   const [all, setAll] = useState(DEMO ? seed : [])
   const [week, setWeek] = useState(DEMO ? weekSeed : {})
   const [drinks, setDrinks] = useState(DEMO ? drinkSeed : {})
-  const [day, setDay] = useState(() => menuDay())
+  const [date, setDate] = useState(() => firstDate(weekDates()))
+  const picked = useRef(false) // el cliente eligió el día: no se cambia solo
   const [build, setBuild] = useState(DEMO ? { ...buildSeed, available: true } : EMPTY_BUILD)
   const [status, setStatus] = useState(DEMO ? 'ready' : 'loading') // 'loading' | 'ready' | 'failed'
   const [fails, setFails] = useState(0)
   const lastReload = useRef(0)
-  const [avail, setAvail] = useState({ slots: [], stock: {}, closures: [], ready: false, failed: false })
+  const [avail, setAvail] = useState({ days: {}, closures: [], ready: false, failed: false })
 
-  // Cupos y stock del día: cambian con cada pedido, se consultan seguido pero solo con la pestaña a la vista
+  // Cupos y stock de cada día: cambian con cada pedido, se consultan seguido pero solo con la pestaña a la vista
   const refreshAvail = useCallback(async () => {
     try {
       const a = await loadAvailability()
-      setAvail({ slots: a.slots || [], stock: a.stock || {}, closures: a.closures || [], ready: true, failed: false })
+      const list = a.days || [{ date: todayLima(), slots: a.slots || [], stock: a.stock || {} }]
+      setAvail({ days: Object.fromEntries(list.map((d) => [d.date, d])), closures: a.closures || [], ready: true, failed: false })
     } catch {
       setAvail((x) => ({ ...x, ready: true, failed: true }))
     }
@@ -70,25 +76,40 @@ export function MenuProvider({ children }) {
     return () => clearTimeout(t)
   }, [status, fails, reload])
 
-  // El menú cambia al volver a la pestaña o si el negocio cierra un día,
-  // no solo por la hora mientras alguien está pidiendo (se le vaciaría el carrito)
+  // Días que se pueden pedir: [{ date, closed, reason, full }]. full = sin horarios libres
+  const dates = useMemo(() => weekDates(avail.closures).map((d) => {
+    const slots = avail.days[d.date]?.slots
+    return { ...d, full: Boolean(slots?.length) && !slots.some((s) => s.status === 'open') }
+  }), [avail])
+
+  // El día mostrado cambia solo al cargar, al volver a la pestaña o si el negocio lo cierra;
+  // no por la hora mientras alguien está mirando la carta
+  const latest = useRef(dates)
+  latest.current = dates
   const closed = JSON.stringify(avail.closures)
   useEffect(() => {
     const check = () => {
       if (document.hidden) return
-      const next = menuDay(JSON.parse(closed))
-      setDay((d) => (d.date.toDateString() === next.date.toDateString() ? d : next))
+      setDate((cur) => {
+        const d = latest.current.find((x) => x.date === cur)
+        return picked.current && d && !d.closed ? cur : firstDate(latest.current)
+      })
     }
     check()
     document.addEventListener('visibilitychange', check)
     return () => document.removeEventListener('visibilitychange', check)
-  }, [closed])
+  }, [closed, avail.ready])
 
-  // items = carta del día: el carrito, el carrusel y "Volver a pedir" solo ven lo que hoy se puede pedir
-  const items = useMemo(() => forDay(all, week, day.day), [all, week, day.day])
-  const entradas = useMemo(() => items.filter((i) => i.cat === 'entrada'), [items])
-  const drink = drinks[day.day] || DEFAULT_DRINK
-  const value = useMemo(() => ({ items, entradas, drink, day, build, status, reload, avail, refreshAvail, stock: avail.stock }), [items, entradas, drink, day, build, status, reload, avail, refreshAvail])
+  const pickDate = useCallback((d) => { picked.current = true; setDate(d) }, [])
+
+  // Carta de un día: { items, entradas, drink, stock, slots }
+  const catalogFor = useCallback((d) => {
+    const items = forDay(all, week, dowOf(d))
+    return { items, entradas: items.filter((i) => i.cat === 'entrada'), drink: drinks[dowOf(d)] || DEFAULT_DRINK, stock: avail.days[d]?.stock || {}, slots: avail.days[d]?.slots || [] }
+  }, [all, week, drinks, avail])
+
+  // items, entradas, drink y stock son los del día que se está viendo
+  const value = useMemo(() => ({ ...catalogFor(date), date, pickDate, dates, catalogFor, build, status, reload, avail, refreshAvail }), [catalogFor, date, pickDate, dates, build, status, reload, avail, refreshAvail])
   return <MenuContext.Provider value={value}>{children}</MenuContext.Provider>
 }
 

@@ -1,8 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Motorcycle, Note, Storefront, Warning } from '@phosphor-icons/react'
 import { kitchen } from '../../lib/stats'
 import { nowLima, slotLabel } from '../../lib/availability'
 import { todayLima } from '../../lib/promos'
+import { isOpen } from '../../lib/admin'
+import { dayTitle, whenText } from '../../lib/week'
 
 function Rows({ title, rows }) {
   if (!rows.length) return null
@@ -41,24 +43,34 @@ function Group({ g, title, late }) {
   )
 }
 
-// Qué cocinar hoy, sumado por horario. Se actualiza con los pedidos del panel.
+// Qué cocinar cada día, sumado por horario. Se actualiza con los pedidos del panel.
 export default function Kitchen({ orders, onUnpaid }) {
   const today = todayLima()
-  const k = useMemo(() => kitchen(orders, today), [orders, today])
+  const [picked, setDay] = useState(today)
+  // Hoy y los días que ya tienen pedidos
+  const days = useMemo(() => [...new Set([today, ...orders.filter((o) => o.deliveryDate > today && isOpen(o)).map((o) => o.deliveryDate)])].sort(), [orders, today])
+  const day = days.includes(picked) ? picked : today
+  const when = whenText(day)
+  const k = useMemo(() => kitchen(orders, day), [orders, day])
   const time = nowLima()
 
   return (
     <div className="kitchen">
-      <p className="muted">Pedidos de hoy pagados y sin entregar. Al marcar un pedido como entregado, se descuenta de aquí.</p>
+      {days.length > 1 && (
+        <div className="tabs k-days">
+          {days.map((d) => <button key={d} className={d === day ? 'tab on' : 'tab'} aria-pressed={d === day} onClick={() => setDay(d)}>{dayTitle(d)}</button>)}
+        </div>
+      )}
+      <p className="muted">Pedidos para {when} pagados y sin entregar. Al marcar un pedido como entregado, se descuenta de aquí.</p>
       {k.unpaid > 0 && (
         <button className="k-unpaid" onClick={onUnpaid}>
-          <Warning size={18} weight="fill" /> {k.unpaid === 1 ? '1 pedido de hoy no se cuenta: falta confirmar su pago.' : `${k.unpaid} pedidos de hoy no se cuentan: falta confirmar su pago.`} <u>Revisar</u>
+          <Warning size={18} weight="fill" /> {k.unpaid === 1 ? `1 pedido para ${when} no se cuenta: falta confirmar su pago.` : `${k.unpaid} pedidos para ${when} no se cuentan: falta confirmar su pago.`} <u>Revisar</u>
         </button>
       )}
-      {k.groups.length === 0 ? <p className="muted empty-box">No hay nada por preparar.</p> : (
+      {k.groups.length === 0 ? <p className="muted empty-box">No hay nada por preparar para {when}.</p> : (
         <div className="k-grid">
-          {k.groups.map((g) => <Group key={g.slot || 'sin'} g={g} title={g.slot ? slotLabel(g.slot) : 'Sin horario'} late={!!g.slot && g.slot.slice(6) <= time} />)}
-          {k.groups.length > 1 && <Group g={{ ...k.total, notes: [] }} title="Total que falta hoy" />}
+          {k.groups.map((g) => <Group key={g.slot || 'sin'} g={g} title={g.slot ? slotLabel(g.slot) : 'Sin horario'} late={day === today && !!g.slot && g.slot.slice(6) <= time} />)}
+          {k.groups.length > 1 && <Group g={{ ...k.total, notes: [] }} title={`Total para ${when}`} />}
         </div>
       )}
     </div>

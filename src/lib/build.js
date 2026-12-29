@@ -6,6 +6,7 @@ import { buildSeed } from '../data/build'
 const KEY = 'zabori-build-v6' // v5: vegetales cocidos y frescos en un solo paso · v6: porciones 100/150/200 g y 4 opciones por sección
 export const BUILD_ID = 'arma'
 export const CART_PREFIX = 'arma|'
+const TAPER_GROUP = 'taper'
 
 const readLocal = () => {
   try { return JSON.parse(localStorage.getItem(KEY)) } catch { return null }
@@ -49,8 +50,9 @@ export async function loadBuild({ includeInactive = false } = {}) {
   return {
     ...b,
     available: b.available ?? true,
-    groups: [...b.groups].sort((x, y) => x.sort - y.sort),
-    options: b.options.filter((o) => includeInactive || o.active).sort(bySort),
+    // El táper ya no se elige (pedido del negocio): si quedan opciones guardadas, no se muestran
+    groups: b.groups.filter((g) => g.id !== TAPER_GROUP).sort((x, y) => x.sort - y.sort),
+    options: b.options.filter((o) => o.grp !== TAPER_GROUP && (includeInactive || o.active)).sort(bySort),
   }
 }
 
@@ -123,9 +125,9 @@ export function chosen(build, ids) {
   }).filter(Boolean).sort((a, b) => gsort[a.grp] - gsort[b.grp] || bySort(a, b))
 }
 
-// Precio más bajo posible del plato (sin contar el táper): para mostrar "Desde S/ …"
+// Precio más bajo posible del plato: para mostrar "Desde S/ …"
 export function fromPrice(build) {
-  return build.basePrice + build.groups.filter((g) => g.min > 0 && g.id !== 'taper').reduce((sum, g) => {
+  return build.basePrice + build.groups.filter((g) => g.min > 0).reduce((sum, g) => {
     const prices = build.options.filter((o) => o.grp === g.id)
       .flatMap((o) => (hasSizes(o) ? o.sizes.map((s) => s.price) : [o.price]))
     return sum + (prices.length ? Math.min(...prices) : 0)
@@ -141,13 +143,11 @@ export function missingGroup(build, ids) {
   return build.groups.find((g) => picked.filter((o) => o.grp === g.id).length < g.min) || null
 }
 
-/* ---------- Táper de los menús del día ---------- */
-export const TAPER_GROUP = 'taper'
-export const TAPER_SEP = '~'
-export const taperOptions = (build) => build.options.filter((o) => o.grp === TAPER_GROUP && o.active !== false)
-// Al agregar un menú del día se elige entrada y táper (si hay disponibles); los shots no
-export const needsPick = (item, build, entradas) => item.cat === 'menu' && (taperOptions(build).length > 0 || entradas.length > 0)
-export const menuKey = (itemId, taperId, entradaId) => [itemId, taperId || '', entradaId || ''].join(TAPER_SEP)
+/* ---------- Menús del día: segundo + entrada ---------- */
+export const ENTRADA_SEP = '~'
+// Al agregar un menú se elige la entrada (si ese día hay); los shots no
+export const needsPick = (item, entradas) => item.cat === 'menu' && entradas.length > 0
+export const menuKey = (itemId, entradaId) => [itemId, entradaId || ''].join(ENTRADA_SEP)
 
 // Clave estable del carrito para un plato armado (mismas opciones = misma línea)
 export const cartKey = (ids) => CART_PREFIX + [...ids].sort().join(',')

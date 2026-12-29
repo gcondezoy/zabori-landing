@@ -133,7 +133,7 @@ function NewOption({ grp, sort, onSaved, sized, subs }) {
   )
 }
 
-// Editor de Arma tu plato: proteínas y su gramaje, carbohidratos, vegetales, el toque final y tápers
+// Editor de Arma tu plato: proteínas y su gramaje, carbohidratos, vegetales y el toque final
 export default function BuildAdmin({ orders }) {
   const { reload } = useMenu()
   const [build, setBuild] = useState(null)

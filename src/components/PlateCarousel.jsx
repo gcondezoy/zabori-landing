@@ -3,6 +3,7 @@ import { CaretLeft, CaretRight, Plus, Check } from '@phosphor-icons/react'
 import { useMenu } from '../context/MenuContext'
 import { useCart } from '../context/CartContext'
 import { money } from '../config/site'
+import { whenText } from '../lib/week'
 
 const INTERVAL = 4500
 const FALLBACK = [{ id: 'hero', name: 'Causa limeña', img: '/img/platos/hero.webp', price: null }]
@@ -13,7 +14,8 @@ const reducedMotion = () => {
 
 // Plato giratorio de la portada: recorre los menús del día que tienen foto
 export default function PlateCarousel() {
-  const { items, status } = useMenu()
+  const { items, status, date } = useMenu()
+  const when = whenText(date)
   const { requestAdd, room } = useCart()
   const slides = items.filter((i) => i.cat === 'menu' && i.img)
   const list = slides.length ? slides : FALLBACK
@@ -51,7 +53,7 @@ export default function PlateCarousel() {
     setPaused(false)
   }
 
-  // Abre la elección de táper; el check verde se muestra al confirmar en esa ventana
+  // Abre la elección de entrada; el check verde se muestra al confirmar en esa ventana
   const addCurrent = () => requestAdd(current)
 
   if (status !== 'ready') {
@@ -87,7 +89,7 @@ export default function PlateCarousel() {
       {current.price != null && (
         <div className="plate-label" aria-live="polite">
           <span className="pl-text">
-            <small>{current.tag || 'Menú del día'}</small>
+            <small>{current.tag || (when === 'hoy' ? 'Menú de hoy' : when === 'mañana' ? 'Menú de mañana' : `Menú del ${when.slice(3)}`)}</small>
             <strong>{current.name}</strong>
           </span>
           <span className="sr-only">{money(current.price)}</span>

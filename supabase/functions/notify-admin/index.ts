@@ -24,6 +24,13 @@ const PAY = { yape: 'Yape', plin: 'Plin', tarjeta: 'tarjeta' }
 const hour = (t) => { const [h, m] = t.split(':'); return `${Number(h) > 12 ? Number(h) - 12 : Number(h)}:${m}` }
 const slotText = (id) => (id ? id.split('-').map(hour).join(' a ') : '')
 
+// Día de entrega cuando no es hoy: '2026-12-30' -> 'miércoles 30'
+const dayText = (date) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date())
+  if (!date || date === today) return ''
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', timeZone: 'UTC' }).replace(',', '')
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
@@ -74,7 +81,7 @@ Deno.serve(async (req) => {
     .eq('code', String(input.code || '').trim().toUpperCase())
     .is('admin_notified_at', null)
     .gt('created_at', new Date(Date.now() - FRESH_MS).toISOString())
-    .select('code, mode, total, payment_method, delivery_slot, order_items(qty)').maybeSingle()
+    .select('code, mode, total, payment_method, delivery_date, delivery_slot, order_items(qty)').maybeSingle()
   if (!order || !ids.length) return json({ ok: true })
 
   const { data: devices } = await db.from('admin_devices').select('id, endpoint, p256dh, auth').in('user_id', ids)
@@ -86,7 +93,7 @@ Deno.serve(async (req) => {
     body: [
       `${units} ${units === 1 ? 'producto' : 'productos'}`,
       order.mode === 'recojo' ? 'Recojo' : 'Delivery',
-      slotText(order.delivery_slot),
+      [dayText(order.delivery_date), slotText(order.delivery_slot)].filter(Boolean).join(' '),
       `Falta confirmar ${PAY[order.payment_method] || 'el pago'}`,
     ].filter(Boolean).join(' · '),
     code: order.code,

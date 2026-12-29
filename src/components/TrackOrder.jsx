@@ -5,6 +5,7 @@ import { zaboriWhatsapp, lastOrder, METHODS } from '../lib/whatsapp'
 import { money } from '../config/site'
 import { onOrderPush, pushPhone } from '../lib/push'
 import { slotLabel } from '../lib/availability'
+import { dayTitle, whenText } from '../lib/week'
 import { PROGRESS, progressOf, reachedAt } from '../lib/progress'
 import PushOptIn from './PushOptIn'
 
@@ -59,6 +60,7 @@ export default function TrackOrder() {
   }, [order, phone, look])
 
   const submit = (e) => { e.preventDefault(); look() }
+  const siblings = order?.group || [] // pedidos de otros días hechos juntos
   const steps = order ? PROGRESS : []
   const current = order ? progressOf(order) : -1
   const cancelled = order?.status === 'cancelado'
@@ -91,8 +93,17 @@ export default function TrackOrder() {
               </div>
             </header>
 
+            {siblings.length > 1 && (
+              <div className="track-days" role="group" aria-label="Días de este pedido">
+                {siblings.map((g) => (
+                  <button key={g.code} type="button" className={g.code === order.code ? 'on' : ''} aria-pressed={g.code === order.code}
+                    onClick={() => { setCode(g.code); look(g.code, phone) }}>{dayTitle(g.deliveryDate)}</button>
+                ))}
+              </div>
+            )}
+
             {order.deliverySlot && (
-              <p className="track-slot">{order.mode === 'recojo' ? 'Recoges' : 'Te llega'} entre las <b>{slotLabel(order.deliverySlot)}</b></p>
+              <p className="track-slot">{order.mode === 'recojo' ? 'Recoges' : 'Te llega'} <b>{order.deliveryDate && `${whenText(order.deliveryDate)}, `}{slotLabel(order.deliverySlot)}</b></p>
             )}
 
             {waitingPay && (
@@ -127,7 +138,7 @@ export default function TrackOrder() {
               ))}
             </ul>
 
-            {!cancelled && order.status !== 'entregado' && <PushOptIn code={order.code} phone={phone} />}
+            {!cancelled && order.status !== 'entregado' && <PushOptIn key={order.code} codes={[order.code]} phone={phone} />}
 
             <div className="track-foot">
               <a className="btn wa" target="_blank" rel="noreferrer" href={zaboriWhatsapp(`Hola, tengo una consulta sobre mi pedido ${order.code}.`)}>

@@ -4,6 +4,7 @@
 import { supabase, supabaseConfigurado } from './supabase'
 import { site } from '../config/site'
 import { drinkSeed, weekSeed } from '../data/menu'
+import { todayLima } from './promos'
 
 const KEY = 'zabori-week-v2' // v2: cada día lleva segundos y entradas
 const DRINKS_KEY = 'zabori-drinks-v1'
@@ -14,23 +15,50 @@ export const DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 
 // Días de atención empezando por el lunes
 export const weekDays = () => [...site.openDays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
 
-// ¿Se atiende ese día? closures = días cerrados desde el panel: [{ day: '2027-01-01' }]
-export const isOpenDate = (date, closures = []) => site.openDays.includes(date.getDay())
-  && !closures.some((c) => c.day === date.toLocaleDateString('en-CA'))
+/* ---------- Días para pedir ---------- */
+// Las fechas se manejan como texto 'YYYY-MM-DD' (hora de Lima).
+export const ORDER_DAYS = 7 // hoy y los 6 siguientes: el mismo límite que create_order en el servidor
 
-// Día cuyo menú se muestra: hoy mientras se atiende; fuera de horario o cerrado, el próximo día de atención
-export function menuDay(closures = [], now = new Date()) {
-  const h = now.getHours() + now.getMinutes() / 60
-  const today = isOpenDate(now, closures) && h < site.closeHour
-  const date = new Date(now)
-  if (!today) {
-    for (let i = 0; i < 60; i++) {
-      date.setDate(date.getDate() + 1)
-      if (isOpenDate(date, closures)) break
-    }
-  }
-  return { day: date.getDay(), date, today }
+const asDate = (iso) => new Date(`${iso}T12:00:00`)
+export const addDays = (iso, n) => {
+  const d = asDate(iso)
+  d.setDate(d.getDate() + n)
+  return d.toLocaleDateString('en-CA')
 }
+export const dowOf = (iso) => asDate(iso).getDay()
+const nowHour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
+
+// ¿Se atiende ese día? closures = días cerrados desde el panel: [{ day: '2027-01-01' }]
+export const isOpenDate = (iso, closures = []) => site.openDays.includes(dowOf(iso)) && !closures.some((c) => c.day === iso)
+
+// Próximos días de atención. Hoy deja de aparecer al terminar el horario.
+// Los cerrados desde el panel vienen con closed: se muestran, pero no se pueden elegir.
+export function weekDates(closures = []) {
+  const today = todayLima()
+  return Array.from({ length: ORDER_DAYS }, (_, i) => addDays(today, i))
+    .filter((d) => site.openDays.includes(dowOf(d)) && !(d === today && nowHour() >= site.closeHour))
+    .map((date) => {
+      const c = closures.find((x) => x.day === date)
+      return { date, closed: Boolean(c), reason: c?.reason || '' }
+    })
+}
+
+// 'hoy' | 'mañana' | 'el martes 29'
+export function whenText(iso) {
+  const today = todayLima()
+  if (iso === today) return 'hoy'
+  if (iso === addDays(today, 1)) return 'mañana'
+  return `el ${DAY_NAMES[dowOf(iso)]} ${asDate(iso).getDate()}`
+}
+// 'martes 29'
+export const dayLabel = (iso) => `${DAY_NAMES[dowOf(iso)]} ${asDate(iso).getDate()}`
+// 'Hoy, lunes 28' | 'Mañana, martes 29' | 'Miércoles 30'
+export function dayTitle(iso) {
+  const w = whenText(iso)
+  const t = w.startsWith('el ') ? dayLabel(iso) : `${w}, ${dayLabel(iso)}`
+  return t[0].toUpperCase() + t.slice(1)
+}
+export const monthOf = (iso) => asDate(iso).toLocaleDateString('es-PE', { month: 'long' })
 
 // Carta pública de un día: sus segundos y entradas en orden + lo demás (shots, Arma tu plato).
 // week = null (no se pudo leer el plan): se muestra todo.

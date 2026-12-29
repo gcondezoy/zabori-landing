@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, ArrowDown, ForkKnife, PencilSimple, Plus, X } from '@phosphor-icons/react'
 import { useMenu } from '../../context/MenuContext'
 import { deleteMenuItem, loadMenu, saveMenuItem, menuPrice } from '../../lib/menu'
-import { DAY_NAMES, DEFAULT_DRINK, loadDrinks, loadWeek, saveDrink, saveWeekDay, weekDays } from '../../lib/week'
+import { DAY_NAMES, DEFAULT_DRINK, ORDER_DAYS, addDays, dayLabel, dowOf, loadDrinks, loadWeek, saveDrink, saveWeekDay, weekDays } from '../../lib/week'
 import { inRange, unitsByName } from '../../lib/stats'
+import { isOpen } from '../../lib/admin'
+import { todayLima } from '../../lib/promos'
 import { ItemCard } from './MenuAdmin'
 import { LoadState } from './ui'
 
@@ -53,7 +55,7 @@ function DayList({ cat, day, ids, options, unico, sold, editing, setEditing, onC
                 <li key={id}>
                   <div className={`wk-row${m.active ? '' : ' off'}`}>
                     <span className="wk-pos">{i + 1}</span>
-                    {cat === 'menu' && (m.img
+                    {(m.img
                       ? <img className="wk-thumb" src={m.img} alt="" width="72" height="54" />
                       : <span className="wk-thumb empty" style={{ background: m.tone }}><ForkKnife size={20} weight="duotone" /></span>)}
                     <div className="wk-info">
@@ -99,7 +101,7 @@ function DayList({ cat, day, ids, options, unico, sold, editing, setEditing, onC
           <input placeholder={t.descPh} aria-label={`${t.newTitle}: descripción`} value={draft.desc} onChange={(e) => setDraft({ ...draft, desc: e.target.value })} />
           <button className="btn primary small">Crear y agregar</button>
         </div>
-        {cat === 'menu' && <p className="muted">Luego puedes subirle foto con el lápiz.</p>}
+        <p className="muted">Luego puedes subirle foto con el lápiz.</p>
       </form>
     </div>
   )
@@ -130,12 +132,12 @@ function DrinkBox({ day, value, onSave }) {
 
 // Menú semanal: segundos, entradas y bebida de cada día. Listas y orden se guardan al instante.
 export default function WeekAdmin({ orders }) {
-  const { reload, day: shownDay } = useMenu()
+  const { reload, date: shownDate } = useMenu()
   const [items, setItems] = useState(null)
   const [unico, setUnico] = useState(0)
   const [week, setWeek] = useState({})
   const [drinks, setDrinks] = useState({})
-  const [day, setDay] = useState(shownDay.day)
+  const [day, setDay] = useState(dowOf(shownDate))
   const [editing, setEditing] = useState(null)
   const [err, setErr] = useState('')
   const [loadErr, setLoadErr] = useState('')
@@ -161,7 +163,10 @@ export default function WeekAdmin({ orders }) {
 
   const ofCat = (cat) => items.filter((i) => i.cat === cat)
   const idsOf = (d, cat) => (week[d] || []).filter((id) => ofCat(cat).some((m) => m.id === id))
-  const live = shownDay.day === day
+  const live = dowOf(shownDate) === day
+  // Próxima fecha de este día y los pedidos que ya tiene: cambiar el menú no cambia lo que esos clientes pidieron
+  const nextDate = Array.from({ length: ORDER_DAYS }, (_, i) => addDays(todayLima(), i)).find((d) => dowOf(d) === day)
+  const booked = (orders || []).filter((o) => o.deliveryDate === nextDate && isOpen(o)).length
 
   const save = (d, next) => {
     setWeek((w) => ({ ...w, [d]: next }))
@@ -233,7 +238,7 @@ export default function WeekAdmin({ orders }) {
   return (
     <section className="week">
       <div className="section-head"><h2>Menú semanal</h2></div>
-      <p className="muted">Cada día eliges los segundos, las entradas y la bebida. El cliente arma su menú con una entrada y un segundo. Se repite cada semana hasta que lo cambies. Para cambiar un plato, tócale el lápiz y elige si es solo ese día o todos.</p>
+      <p className="muted">Cada día eliges los segundos, las entradas y la bebida. El cliente arma su menú con una entrada y un segundo. Ve toda la semana y puede pedir hasta con 6 días de anticipación, así que ten todos los días listos. Se repite cada semana hasta que lo cambies. Para cambiar un plato, tócale el lápiz y elige si es solo ese día o todos.</p>
 
       <div className="tabs">
         {weekDays().map((d) => (
@@ -245,7 +250,7 @@ export default function WeekAdmin({ orders }) {
 
       <div className="wk-head">
         <h3>{cap(DAY_NAMES[day])}</h3>
-        {live && <span className="wk-live">Es el que se ve ahora en la web</span>}
+        {live && <span className="wk-live">Es el primero que ve el cliente</span>}
         <label className="wk-copy">
           <select defaultValue="" onChange={copyFrom} aria-label={`Copiar el menú de otro día al ${DAY_NAMES[day]}`}>
             <option value="" disabled>Copiar de otro día…</option>
@@ -253,6 +258,7 @@ export default function WeekAdmin({ orders }) {
           </select>
         </label>
       </div>
+      {booked > 0 && <p className="cl-warn">Ya hay {booked === 1 ? '1 pedido' : `${booked} pedidos`} para el {dayLabel(nextDate)}. Si cambias un plato, {booked === 1 ? 'ese pedido conserva' : 'esos pedidos conservan'} el que eligió el cliente.</p>}
       {err && <p className="form-err" role="alert">{err}</p>}
 
       <DrinkBox key={day} day={day} value={drinks[day] || ''} onSave={changeDrink} />

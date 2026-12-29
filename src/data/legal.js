@@ -3,7 +3,7 @@
 // Al cambiar un texto, subir LEGAL_VERSION: cada pedido y cuenta guarda la versión que aceptó.
 import { money, site } from '../config/site'
 
-export const LEGAL_VERSION = '2026-12-02'
+export const LEGAL_VERSION = '2026-12-28'
 
 const data = site.legal
 const pending = (value, label) => value || `[[${label}]]`
@@ -28,13 +28,13 @@ export const LEGAL_PAGES = {
       ] },
       { title: 'Cómo se hace un pedido', blocks: [
         'Eliges tus productos, escoges delivery o recojo, completas tus datos y confirmas. Te mostramos un código para seguir tu pedido.',
-        `Atendemos ${site.schedule}. Los pedidos son para el mismo día y solo mientras haya horarios disponibles.`,
+        `Atendemos ${site.schedule}. Puedes pedir para hoy o para los días de atención de los próximos 7 días, mientras haya horarios disponibles. Si pides para varios días, cada día es un pedido aparte y los pagas juntos.`,
       ] },
       { title: 'Precios', blocks: [
-        'Los precios están en soles y se muestran antes de confirmar. El total final incluye el táper elegido y, si corresponde, el delivery. Los precios son finales: no se añade ningún impuesto al momento de pagar.',
+        'Los precios están en soles y se muestran antes de confirmar. El total final incluye, si corresponde, el delivery. Los precios son finales: no se añade ningún impuesto al momento de pagar.',
       ] },
       { title: 'Delivery y recojo', blocks: [
-        `El delivery cuesta ${money(site.deliveryFee)} y es gratis en pedidos desde ${money(site.freeDeliveryFrom)}.`,
+        `El delivery cuesta ${money(site.deliveryFee)} y es gratis en pedidos desde ${money(site.freeDeliveryFrom)}. Si pides para varios días, se calcula por cada día.`,
         'Revisa que tu dirección y celular estén correctos. El reparto lo hace nuestro equipo. Si tu dirección está fuera de nuestra zona, te avisaremos por WhatsApp y podrás recoger el pedido o recibir la devolución de tu pago. Procuramos entregar en el horario que elijas, aunque puede variar por el tráfico o la demanda. Si nadie recibe el pedido, intentaremos comunicarnos contigo; si no es posible, no se devuelve el pago porque la comida ya está preparada.',
         `El recojo es en: ${site.address}.`,
       ] },
@@ -113,7 +113,7 @@ export const LEGAL_PAGES = {
       ] },
       { title: 'Seguridad y datos en tu navegador', blocks: [
         'La web usa conexión cifrada y el acceso al panel está restringido a administradores.',
-        'Tu navegador guarda tu carrito y tu sesión para que no los pierdas y, por un día, el código de tu último pedido con los últimos 4 dígitos de tu celular, para que puedas ver cómo va. No usamos herramientas de publicidad ni de medición de visitas.',
+        'Tu navegador guarda tu carrito y tu sesión para que no los pierdas y, hasta un día después de la entrega, el código de tu último pedido con los últimos 4 dígitos de tu celular, para que puedas ver cómo va. No usamos herramientas de publicidad ni de medición de visitas.',
       ] },
       { title: 'Menores de edad', blocks: [
         'La web está dirigida a mayores de 18 años. Los menores deben pedir con autorización de sus padres o tutores.',

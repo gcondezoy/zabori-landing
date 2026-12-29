@@ -1,10 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react'
 import { useMenu } from './MenuContext'
-import { site } from '../config/site'
-import { CART_PREFIX, TAPER_SEP, idsFromKey, chosen, missingGroup, buildDetail, buildPrice, taperOptions, needsPick } from '../lib/build'
+import { CART_PREFIX, ENTRADA_SEP, idsFromKey, chosen, missingGroup, buildDetail, buildPrice, needsPick } from '../lib/build'
+import { feeFor } from '../lib/orders'
+import { todayLima } from '../lib/promos'
+import { whenText } from '../lib/week'
 
 const CartContext = createContext(null)
-const KEY = 'zabori-cart'
+// Cada línea es "fecha>plato": "2026-12-29>m1~e1" (menú con su entrada), "2026-12-29>s1" (shot), "2026-12-29>arma|op1,op2"
+const KEY = 'zabori-cart-v2'
+const DATE_SEP = '>'
 
 function reducer(state, action) {
   switch (action.type) {
@@ -30,7 +34,10 @@ function reducer(state, action) {
 
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || {}
+    localStorage.removeItem('zabori-cart') // el carrito anterior no guardaba el día
+    const saved = JSON.parse(localStorage.getItem(KEY)) || {}
+    const today = todayLima()
+    return Object.fromEntries(Object.entries(saved).filter(([k]) => k.split(DATE_SEP)[0] >= today))
   } catch {
     return {}
   }
@@ -40,8 +47,9 @@ export function CartProvider({ children }) {
   const [qty, dispatch] = useReducer(reducer, undefined, load)
   const [open, setOpen] = useState(false)
   const [checkout, setCheckout] = useState(false)
-  const [pickFor, setPickFor] = useState(null) // menú esperando que el cliente elija su táper
-  const { items: catalog, entradas, build, stock } = useMenu()
+  const [pickFor, setPickFor] = useState(null) // menú esperando que el cliente elija su entrada
+  const [entradaPref, setEntradaPref] = useState(null) // entrada marcada en la carta: ya sale elegida al agregar un segundo
+  const { date, dates, catalogFor, build } = useMenu()
 
   useEffect(() => {
     try {
@@ -49,78 +57,89 @@ export function CartProvider({ children }) {
     } catch {}
   }, [qty])
 
+  useEffect(() => { setEntradaPref(null) }, [date]) // cada día tiene sus entradas
+
   const value = useMemo(() => {
+    const withDate = (key) => (key.includes(DATE_SEP) ? key : `${date}${DATE_SEP}${key}`)
+
     // Un plato armado se guarda como "arma|op1,op2,..."; si alguna opción ya no existe, la línea se descarta
     const custom = (key) => {
       const ids = idsFromKey(key)
       if (!build.available || chosen(build, ids).length !== ids.length || missingGroup(build, ids)) return null
-      return { id: key, isCustom: true, options: ids, name: 'Arma tu plato', detail: buildDetail(build, ids), price: buildPrice(build, ids), img: build.img }
+      return { isCustom: true, options: ids, name: 'Arma tu plato', detail: buildDetail(build, ids), price: buildPrice(build, ids), img: build.img }
     }
-    // Un menú del día se guarda con su táper y su entrada: "m1~t-kraft~e1" (precio = menú + táper).
-    // Si esa entrada ya no sale ese día, la línea se descarta.
-    const tapers = taperOptions(build)
-    const withTaper = (key) => {
-      const [baseId, taperId, entradaId] = key.split(TAPER_SEP)
-      const base = catalog.find((i) => i.id === baseId)
-      const taper = tapers.find((t) => t.id === taperId)
+    // Lo demás se busca en la carta de su día. Si el plato o la entrada ya no salen ese día, la línea se descarta.
+    const fromMenu = (key, { items, entradas }) => {
+      const [baseId, entradaId] = key.split(ENTRADA_SEP)
+      const base = items.find((i) => i.id === baseId)
+      if (!base) return null
+      if (!needsPick(base, entradas)) return { ...base, baseId, entrada: '', detail: '' }
       const entrada = entradas.find((e) => e.id === entradaId)
-      if (!base || (tapers.length && !taper) || (entradas.length && !entrada)) return null
-      const detail = [entrada && `Entrada: ${entrada.name}`, taper?.name].filter(Boolean).join(' · ')
-      return { ...base, id: key, baseId, taper: taper?.id || '', entrada: entrada?.id || '', detail, price: base.price + (taper?.price || 0) }
+      return entrada ? { ...base, baseId, entrada: entrada.id, detail: `Entrada: ${entrada.name}` } : null
     }
-    const plain = (key) => {
-      const item = catalog.find((i) => i.id === key)
-      return item && needsPick(item, build, entradas) ? null : item // un menú sin elegir entrada y táper no es válido
+    const today = todayLima()
+    const lines = Object.entries(qty).map(([id, n]) => {
+      const [day, key] = id.split(DATE_SEP)
+      if (day < today) return null
+      const item = key.startsWith(CART_PREFIX) ? custom(key) : fromMenu(key, catalogFor(day))
+      return item && { date: day, n, item: { ...item, id } }
+    }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date))
+
+    // Unidades de un plato o entrada en el carrito para un día, sumando todas las líneas que lo usan
+    const inCart = (id, day) => lines.reduce((sum, l) => (l.date === day && (l.item.baseId === id || l.item.entrada === id) ? sum + l.n : sum), 0)
+    // Cuántas unidades más se pueden agregar ese día (Infinity = sin límite)
+    const room = (id, day = date) => {
+      const { stock } = catalogFor(day)
+      return stock[id] === undefined ? Infinity : stock[id] - inCart(id, day)
     }
-    const lines = Object.entries(qty)
-      .map(([id, n]) => ({
-        item: id.startsWith(CART_PREFIX) ? custom(id) : id.includes(TAPER_SEP) ? withTaper(id) : plain(id),
-        n,
-      }))
-      .filter((l) => l.item)
-    // Unidades de un plato o entrada en el carrito, sumando todas las líneas que lo usan
-    const inCart = (id) => Object.entries(qty).reduce((sum, [k, n]) => {
-      if (k === id) return sum + n
-      if (!k.includes(TAPER_SEP)) return sum
-      const [baseId, , entradaId] = k.split(TAPER_SEP)
-      return baseId === id || entradaId === id ? sum + n : sum
-    }, 0)
-    // Cuántas unidades más se pueden agregar (Infinity = sin límite)
-    const room = (id) => (stock[id] === undefined ? Infinity : stock[id] - inCart(id))
-    const usedIds = (item) => (item.isCustom ? [] : [item.baseId || item.id, item.entrada].filter(Boolean))
+    const usedIds = (item) => (item.isCustom ? [] : [item.baseId, item.entrada].filter(Boolean))
     // Si el carrito ya pide más de lo que queda, se avisa antes de pagar
-    const lineIssue = (item) => {
+    const lineIssue = ({ item, date: day }) => {
+      const { stock } = catalogFor(day)
       for (const id of usedIds(item)) {
-        if (room(id) >= 0) continue
-        const name = id === item.entrada ? (item.detail || '').match(/Entrada: ([^·]+)/)?.[1]?.trim() : item.name
-        return stock[id] === 0 ? `Se agotó por hoy: ${name}` : `Solo quedan ${stock[id]} de ${name}`
+        if (room(id, day) >= 0) continue
+        const name = id === item.entrada ? item.detail.replace('Entrada: ', '') : item.name
+        return stock[id] === 0 ? `Se agotó para ${whenText(day)}: ${name}. Quítalo para continuar.` : `Solo quedan ${stock[id]} de ${name}. Baja la cantidad.`
       }
       return ''
     }
-    const canAddLine = (item) => usedIds(item).every((id) => room(id) > 0)
-    const subtotal = lines.reduce((s, l) => s + l.item.price * l.n, 0)
-    const count = lines.reduce((s, l) => s + l.n, 0)
-    const deliveryFor = (mode) =>
-      mode === 'delivery' && subtotal > 0 && subtotal < site.freeDeliveryFrom ? site.deliveryFee : 0
+    // Un día que se cerró o cuyo horario terminó con el carrito ya armado
+    const dayIssue = (day) => {
+      const d = dates.find((x) => x.date === day)
+      if (d && !d.closed) return d.full ? `Ya no quedan horarios para ${whenText(day)}. Quita estos platos para continuar.` : ''
+      return `Ya no recibimos pedidos para ${whenText(day)}${d?.reason ? ` (${d.reason})` : ''}. Quita estos platos para continuar.`
+    }
+    const canAddLine = (l) => usedIds(l.item).every((id) => room(id, l.date) > 0)
+    // Cada día es una entrega aparte: [{ date, lines, subtotal, issue }]
+    const days = [...new Set(lines.map((l) => l.date))].map((day) => {
+      const own = lines.filter((l) => l.date === day)
+      return { date: day, lines: own, subtotal: own.reduce((s, l) => s + l.item.price * l.n, 0), issue: dayIssue(day) }
+    })
+    const dispatchAdd = (key) => dispatch({ type: 'add', id: withDate(key) })
     return {
-      qty, lines, subtotal, count, deliveryFor, room, lineIssue, canAddLine,
-      hasIssues: lines.some((l) => lineIssue(l.item)),
-      add: (id, times = 1) => { for (let i = 0; i < times; i++) dispatch({ type: 'add', id }) },
-      dec: (id) => dispatch({ type: 'dec', id }),
-      remove: (id) => dispatch({ type: 'remove', id }),
+      lines, days, room, lineIssue, canAddLine,
+      subtotal: days.reduce((s, d) => s + d.subtotal, 0),
+      count: lines.reduce((s, l) => s + l.n, 0),
+      deliveryFor: (mode) => days.reduce((s, d) => s + feeFor(mode, d.subtotal), 0),
+      hasIssues: days.some((d) => d.issue) || lines.some(lineIssue),
+      // Las claves sin fecha se refieren al día que se está viendo en la carta
+      add: (key, times = 1) => { for (let i = 0; i < times; i++) dispatchAdd(key) },
+      dec: (key) => dispatch({ type: 'dec', id: withDate(key) }),
+      remove: (key) => dispatch({ type: 'remove', id: withDate(key) }),
+      removeDay: (day) => lines.filter((l) => l.date === day).forEach((l) => dispatch({ type: 'remove', id: l.item.id })),
       clear: () => dispatch({ type: 'clear' }),
-      // Agregar desde una tarjeta: si es un menú, primero se pregunta la entrada y el táper
+      // Agregar desde una tarjeta: si es un menú, primero se pregunta la entrada
       requestAdd: (item) => {
-        if (needsPick(item, build, entradas)) { setPickFor(item); return }
-        dispatch({ type: 'add', id: item.id })
+        if (needsPick(item, catalogFor(date).entradas)) { setPickFor(item); return }
+        dispatchAdd(item.id)
         if (item.cat === 'menu') setOpen(true)
       },
-      // Unidades de un plato en el carrito, sumando todas sus variantes de táper
-      countOf: (id) => Object.entries(qty).reduce((s, [k, n]) => (k === id || k.startsWith(id + TAPER_SEP) ? s + n : s), 0),
-      pickFor, setPickFor,
+      // Unidades de un plato en el pedido del día que se está viendo
+      countOf: (id) => inCart(id, date),
+      pickFor, setPickFor, entradaPref, setEntradaPref,
       open, setOpen, checkout, setCheckout,
     }
-  }, [qty, open, checkout, catalog, entradas, build, pickFor, stock])
+  }, [qty, open, checkout, catalogFor, build, pickFor, entradaPref, date, dates])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

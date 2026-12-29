@@ -9,6 +9,7 @@ import { listMyOrders } from '../lib/orders'
 import { reorderLines } from '../lib/reorder'
 import { loadPromos } from '../lib/promos'
 import { slotLabel } from '../lib/availability'
+import { whenText } from '../lib/week'
 import { PROGRESS, progressOf, reachedAt } from '../lib/progress'
 import { rememberOrder, METHODS } from '../lib/whatsapp'
 import { supabaseConfigurado } from '../lib/supabase'
@@ -29,7 +30,7 @@ function Welcome() {
   const { setModal } = useAuth()
   const perks = [
     [Receipt, 'Sigue tus pedidos en vivo', 'Ve en qué paso está tu almuerzo sin preguntar.'],
-    [ArrowClockwise, 'Vuelve a pedir en un toque', 'Tu pedido de siempre, con el mismo táper y opciones.'],
+    [ArrowClockwise, 'Vuelve a pedir en un toque', 'Tu pedido de siempre, con las mismas opciones.'],
     [Heart, 'Tus datos guardados', 'Dirección, referencia y celular se completan solos.'],
     [Gift, 'Promociones de Zabori', 'Míralas en tu cuenta apenas salgan.'],
   ]
@@ -54,7 +55,7 @@ function Welcome() {
 /* ---------- Pedido en curso ---------- */
 function LiveOrder({ o }) {
   const current = progressOf(o)
-  const track = () => { rememberOrder(o.code, o.phone); window.location.hash = '#/seguir' }
+  const track = () => { rememberOrder(o.code, o.phone, o.deliveryDate); window.location.hash = '#/seguir' }
   const unpaid = o.payment !== 'pagado'
   return (
     <article className="acc-live">
@@ -63,7 +64,7 @@ function LiveOrder({ o }) {
         <strong>{money(o.total)}</strong>
       </header>
       {unpaid && <p className="acc-pay">Pago por confirmar · {METHODS[o.method] || 'Tarjeta'}</p>}
-      {o.deliverySlot && <p className="acc-items">{o.mode === 'recojo' ? 'Recoges' : 'Te llega'} entre las <b>{slotLabel(o.deliverySlot)}</b></p>}
+      {o.deliverySlot && <p className="acc-items">{o.mode === 'recojo' ? 'Recoges' : 'Te llega'} <b>{o.deliveryDate && `${whenText(o.deliveryDate)}, `}{slotLabel(o.deliverySlot)}</b></p>}
       <ol className="acc-steps" aria-label="Progreso del pedido">
         {PROGRESS.map(([s, label], i) => (
           <li key={s} className={i < current ? 'is-done' : i === current ? 'is-now' : 'is-next'}>
@@ -187,7 +188,7 @@ function MyData() {
 export default function AccountPage() {
   const { user, ready, signOut, notice: authNotice, setNotice: setAuthNotice } = useAuth()
   const { add, setOpen } = useCart()
-  const { items: catalog, build } = useMenu()
+  const { items: catalog, build, date } = useMenu()
   const [orders, setOrders] = useState(null)
   const [tab, setTab] = useState('pedidos')
   const [notice, setNotice] = useState('')
@@ -228,7 +229,7 @@ export default function AccountPage() {
     lines.forEach((l) => add(l.key, l.qty))
     if (lines.length) setOpen(true)
     setNotice(missing.length
-      ? `${lines.length ? 'Agregamos lo disponible. ' : ''}Ya no está disponible: ${missing.join(', ')}.`
+      ? `${lines.length ? 'Agregamos lo disponible. ' : ''}No está disponible para ${whenText(date)}: ${missing.join(', ')}.`
       : '')
   }
 

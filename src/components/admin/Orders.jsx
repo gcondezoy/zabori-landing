@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { MagnifyingGlass, DownloadSimple, FunnelSimple, Motorcycle, Storefront, WhatsappLogo } from '@phosphor-icons/react'
-import { STATUS, PAYMENT, byDelivery, dueDay, isOpen, isUnpaid, updateOrder, whatsappLink } from '../../lib/admin'
+import { STATUS, PAYMENT, byDelivery, dueDay, isOpen, isUnpaid, payQuestion, totalOf, unpaidTogether, updateOrder, whatsappLink } from '../../lib/admin'
+import { dayTitle, whenText } from '../../lib/week'
 import { notifyOrder } from '../../lib/push'
 import { todayLima } from '../../lib/promos'
 import { inRange, ordersCSV, download, timeAgo } from '../../lib/stats'
@@ -20,10 +21,13 @@ const VIEWS = [
 
 // Las vistas de trabajo se ordenan y agrupan por hora de entrega; las demás, por lo más reciente
 const GROUPED = ['activos', 'cobrar']
+const shortDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' })
 const groupTitle = (o) => {
   const day = dueDay(o)
   const slot = o.deliverySlot ? slotLabel(o.deliverySlot) : 'Sin horario'
-  return day === todayLima() ? slot : `${new Date(`${day}T12:00:00`).toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${slot}`
+  const today = todayLima()
+  if (day === today) return `Hoy · ${slot}`
+  return `${day > today ? dayTitle(day) : shortDay(day)} · ${slot}`
 }
 
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -63,20 +67,21 @@ export default function Orders({ orders, refresh, focusCode, onFocusDone }) {
   const advance = async (o) => {
     const unpaid = isUnpaid(o)
     const wallet = { yape: 'Yape', plin: 'Plin' }[o.method]
-    if (!window.confirm(unpaid
-      ? `¿Ya recibiste ${money(o.total)}${wallet ? ` por ${wallet}` : ''} de ${o.name}?`
-      : `¿Entregaste el pedido ${o.code} de ${o.name}?`)) return
+    const together = unpaid ? unpaidTogether(orders, o) : [o]
+    const early = !unpaid && dueDay(o) > todayLima() ? `Este pedido es para ${whenText(dueDay(o))}. ` : ''
+    if (!window.confirm(unpaid ? payQuestion(together, wallet) : `${early}¿Entregaste el pedido ${o.code} de ${o.name}?`)) return
     setBusyCode(o.code); setNotice(null)
     try {
-      await updateOrder(o, unpaid ? { payment: 'pagado' } : { status: 'entregado' })
+      for (const x of together) await updateOrder(x, unpaid ? { payment: 'pagado' } : { status: 'entregado' })
       const result = await notifyOrder(o.code, unpaid ? 'payment' : 'status')
       await refresh()
       setNotice({
         ok: true,
-        text: `${unpaid ? 'Pago confirmado' : 'Entregado'}: ${o.code} de ${o.name}.${result?.sent > 0 ? ' Le avisamos al cliente.' : ''}`,
+        text: `${unpaid ? 'Pago confirmado' : 'Entregado'}: ${together.map((x) => x.code).join(', ')} de ${o.name}.${result?.sent > 0 ? ' Le avisamos al cliente.' : ''}`,
         link: !unpaid && !(result?.sent > 0) ? whatsappLink({ ...o, status: 'entregado' }) : null,
       })
     } catch (e) {
+      await refresh()
       setNotice({ ok: false, text: e.message })
     } finally {
       setBusyCode(null)
@@ -152,6 +157,7 @@ export default function Orders({ orders, refresh, focusCode, onFocusDone }) {
                 <tbody>
                   {shown.map((o, k) => {
                     const title = grouped ? groupTitle(o) : ''
+                    const together = isUnpaid(o) ? unpaidTogether(orders, o) : []
                     const first = grouped && (k === 0 || groupTitle(shown[k - 1]) !== title)
                     return (
                       <Fragment key={o.code}>
@@ -163,13 +169,13 @@ export default function Orders({ orders, refresh, focusCode, onFocusDone }) {
                           <td className="c-client">{o.name}<span className="sub">{o.phone}</span></td>
                           <td className="c-del">
                             <span className="mode">{o.mode === 'delivery' ? <><Motorcycle size={16} /> Delivery</> : <><Storefront size={16} /> Recojo</>}</span>
-                            {!grouped && o.deliverySlot && <span className="sub">{slotLabel(o.deliverySlot)}</span>}
+                            {!grouped && o.deliverySlot && <span className="sub">{shortDay(dueDay(o))} · {slotLabel(o.deliverySlot)}</span>}
                           </td>
                           <td className="c-items">
                             {o.items.map((i, n) => <span key={n} className="o-item">{i.qty}× {i.name}{i.detail && <small>{i.detail}</small>}</span>)}
                             {o.notes && <em>“{o.notes}”</em>}
                           </td>
-                          <td className="c-total num"><b>{money(o.total)}</b></td>
+                          <td className="c-total num"><b>{money(o.total)}</b>{together.length > 1 && <span className="sub">Un pago de {money(totalOf(together))} por {together.length} días</span>}</td>
                           <td className="c-state"><PayPill payment={o.payment} method={o.method} />{!isOpen(o) && <StatusPill status={o.status} />}</td>
                           <td className="c-act" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                             {(isUnpaid(o) || isOpen(o)) && (
@@ -190,7 +196,7 @@ export default function Orders({ orders, refresh, focusCode, onFocusDone }) {
         </>
       )}
 
-      {current && <OrderDetail order={current} onClose={() => setOpenCode(null)} refresh={refresh} />}
+      {current && <OrderDetail key={current.code} order={current} orders={orders} onOpen={setOpenCode} onClose={() => setOpenCode(null)} refresh={refresh} />}
     </section>
   )
 }

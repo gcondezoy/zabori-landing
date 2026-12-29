@@ -23,5 +23,6 @@ export async function trackOrder(code, phone) {
     code: o.code, status: o.status, payment: o.payment || 'pendiente', method: o.paymentMethod || 'tarjeta',
     mode: o.mode, total: o.total, createdAt: o.createdAt, history: o.history || [], deliverySlot: o.deliverySlot || null, deliveryDate: o.deliveryDate || null,
     items: o.items.map((i) => ({ name: i.name, detail: i.detail || '', qty: i.qty })),
+    group: o.groupId ? list.filter((x) => x.groupId === o.groupId).map((x) => ({ code: x.code, status: x.status, deliveryDate: x.deliveryDate })).sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate)) : [],
   }
 }

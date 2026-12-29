@@ -1,9 +1,9 @@
 import { payText } from '../lib/culqi'
 
 const steps = [
-  { t: 'Elige tu menú', d: 'Agrega los platos al carrito y escoge delivery o recojo.' },
+  { t: 'Elige el día y tu menú', d: 'Mira la semana, agrega tus platos y escoge delivery o recojo.' },
   { t: 'Paga en línea', d: `Con ${payText}, como invitado o con tu cuenta Zabori.` },
-  { t: 'Recíbelo', d: 'Llega en el horario que elegiste y te avisamos cuando esté entregado.' },
+  { t: 'Recíbelo', d: 'Llega el día y a la hora que elegiste y te avisamos cuando esté entregado.' },
 ]
 
 // Cómo pedir: va en la portada, debajo del eslogan

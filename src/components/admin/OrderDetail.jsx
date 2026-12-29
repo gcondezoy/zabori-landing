@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Bell, X, Phone, WhatsappLogo, EnvelopeSimple, MapPin, CheckCircle, Circle, UserCircle, MapTrifold } from '@phosphor-icons/react'
-import { STATUS, PAYMENT, nextStatus, updateOrder, whatsappLink } from '../../lib/admin'
+import { STATUS, PAYMENT, byDelivery, nextStatus, payQuestion, unpaidTogether, updateOrder, whatsappLink } from '../../lib/admin'
+import { dayTitle, whenText } from '../../lib/week'
+import { todayLima } from '../../lib/promos'
 import { fmtDateTime } from '../../lib/stats'
 import { notifyOrder, pushConfigurado, pushCount } from '../../lib/push'
 import { mapsLink } from '../../lib/geo'
@@ -8,7 +10,8 @@ import { slotLabel } from '../../lib/availability'
 import { money } from '../../config/site'
 import { StatusPill, PayPill } from './ui'
 
-export default function OrderDetail({ order: o, onClose, refresh }) {
+export default function OrderDetail({ order: o, orders, onOpen, onClose, refresh }) {
+  const siblings = o.groupId ? orders.filter((x) => x.groupId === o.groupId).sort(byDelivery) : []
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [notify, setNotify] = useState(false) // tras cambiar el estado, sugerir avisar al cliente
@@ -34,7 +37,7 @@ export default function OrderDetail({ order: o, onClose, refresh }) {
   const act = async (fields) => {
     setBusy(true); setErr(''); setPushSent(false)
     try {
-      await updateOrder(o, fields)
+      for (const x of fields.payment ? unpaidTogether(orders, o) : [o]) await updateOrder(x, fields)
       const result = await notifyOrder(o.code, fields.payment ? 'payment' : 'status')
       const sent = result?.sent > 0
       setPushSent(sent)
@@ -57,7 +60,7 @@ export default function OrderDetail({ order: o, onClose, refresh }) {
           <div>
             <h3>{o.code}</h3>
             <span className="muted">{fmtDateTime(o.createdAt)} · {o.mode === 'delivery' ? 'Delivery' : 'Recojo en local'}</span>
-            {o.deliverySlot && <span className="d-slot">{o.mode === 'delivery' ? 'Entrega' : 'Recojo'}: {slotLabel(o.deliverySlot)}</span>}
+            {o.deliverySlot && <span className="d-slot">{o.mode === 'delivery' ? 'Entrega' : 'Recojo'}: {o.deliveryDate && `${dayTitle(o.deliveryDate)} · `}{slotLabel(o.deliverySlot)}</span>}
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Cerrar"><X size={22} /></button>
         </div>
@@ -68,10 +71,10 @@ export default function OrderDetail({ order: o, onClose, refresh }) {
           {(!closed || unpaid) && (
             <div className="o-actions">
               {unpaid && <button className="btn primary small" disabled={busy}
-                onClick={() => window.confirm(`¿Ya recibiste ${money(o.total)}${wallet ? ` por ${wallet}` : ''}?`) && act({ payment: 'pagado' })}>
+                onClick={() => window.confirm(payQuestion(unpaidTogether(orders, o), wallet)) && act({ payment: 'pagado' })}>
                 {wallet ? `Confirmar pago ${wallet}` : 'Marcar pagado'}
               </button>}
-              {next && <button className="btn primary small" disabled={busy} onClick={() => act({ status: next })}>Pasar a: {STATUS[next]}</button>}
+              {next && <button className="btn primary small" disabled={busy} onClick={() => (!(o.deliveryDate > todayLima()) || window.confirm(`Este pedido es para ${whenText(o.deliveryDate)}. ¿Ya lo entregaste?`)) && act({ status: next })}>Pasar a: {STATUS[next]}</button>}
               {!closed && <button className="btn ghost small danger" disabled={busy}
                 onClick={() => window.confirm(`¿Cancelar el pedido ${o.code}?`) && act({ status: 'cancelado' })}>Cancelar</button>}
             </div>
@@ -89,6 +92,19 @@ export default function OrderDetail({ order: o, onClose, refresh }) {
             <a className="notify" href={whatsappLink(o)} target="_blank" rel="noreferrer" onClick={() => setNotify(false)}>
               <WhatsappLogo size={18} weight="fill" /> Avisar al cliente: “{STATUS[o.status]}”
             </a>
+          )}
+
+          {siblings.length > 1 && (
+            <section className="d-block">
+              <h4>Pidió {siblings.length} días y paga todo junto</h4>
+              <div className="d-days">
+                {siblings.map((x) => (
+                  <button key={x.code} type="button" className={x.code === o.code ? 'on' : ''} aria-pressed={x.code === o.code} onClick={() => onOpen(x.code)}>
+                    <b>{dayTitle(x.deliveryDate)}</b><small>{x.code} · {money(x.total)}{x.status === 'cancelado' && ' · Cancelado'}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
 
           <section className="d-block">

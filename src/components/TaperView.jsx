@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { taperArt, DEFAULT_TAPER } from '../data/taperArt'
+import { taperArt as art } from '../data/taperArt'
 
-// Vista del táper real visto desde arriba (dark kitchen: el pedido llega en un envase, no en un plato).
-// La imagen del táper vacío va de fondo y cada ingrediente "cae" en su compartimento con una animación;
+// Vista del plato armado en su envase, desde arriba.
+// La imagen del envase vacío va de fondo y cada ingrediente "cae" en su compartimento con una animación;
 // al quitarlo se desvanece. Las posiciones de los compartimentos están en data/taperArt.js.
 
 const LEAVE_MS = 320
@@ -53,49 +53,28 @@ function Food({ list, empty, small }) {
   )
 }
 
-// Posición relativa dentro del círculo (bowl) o de la imagen completa
-const pos = (s, round) => {
-  if (!round) return { left: `${s.l}%`, top: `${s.t}%`, width: `${s.w}%`, height: `${s.h}%`, borderRadius: s.r }
-  return {
-    left: `${((s.l - round.l) / round.w) * 100}%`, top: `${((s.t - round.t) / round.h) * 100}%`,
-    width: `${(s.w / round.w) * 100}%`, height: `${(s.h / round.h) * 100}%`, borderRadius: s.r,
-  }
-}
+const pos = (s) => ({ left: `${s.l}%`, top: `${s.t}%`, width: `${s.w}%`, height: `${s.h}%`, borderRadius: s.r })
 
 export default function TaperView({ picked, small = false, className = '' }) {
   const by = (...grps) => picked.filter((o) => grps.includes(o.grp))
   const protein = by('proteina')[0]
-  const pack = by('taper')[0]
-  const packId = pack?.baseId || pack?.id
-  const art = taperArt[packId] || taperArt[DEFAULT_TAPER]
-
   const main = useLeaving(protein ? [protein] : [])
   const carb = useLeaving(by('carbo').slice(0, 1))
   const veg = useLeaving(by('acomp').slice(0, 4))
   const dips = useLeaving(by('crema'))
 
-  const slots = (
-    <>
-      <div className="tv-slot" style={pos(art.slots.main, art.round)}>
-        <Food list={main} empty="Proteína" small={small} />
-      </div>
-      <div className="tv-slot" style={pos(art.slots.carb, art.round)}><Food list={carb} empty="Carbohidrato" small={small} /></div>
-      <div className="tv-slot" style={pos(art.slots.veg, art.round)}><Food list={veg} empty="Vegetales" small={small} /></div>
-    </>
-  )
-
   return (
-    <div className={`tv${small ? ' tv-sm' : ''}${art.round ? ' tv-round' : ''} ${className}`} role="img"
-      aria-label={picked.length ? `Tu táper: ${picked.map((o) => o.name).join(', ')}` : 'Táper vacío'}>
+    <div className={`tv${small ? ' tv-sm' : ''} ${className}`} role="img"
+      aria-label={picked.length ? `Tu plato: ${picked.map((o) => o.name).join(', ')}` : 'Plato vacío'}>
       <div className="tv-stage" style={{ aspectRatio: art.aspect }}>
-        <img key={art.img} className="tv-bg" src={art.img} alt="" />
-        {art.round
-          ? <div className="tv-round-in" style={{ left: `${art.round.l}%`, top: `${art.round.t}%`, width: `${art.round.w}%`, height: `${art.round.h}%` }}>{slots}</div>
-          : slots}
-        {/* Gramos de la proteína: sobre su compartimento (fuera del recorte del bowl) */}
+        <img className="tv-bg" src={art.img} alt="" />
+        <div className="tv-slot" style={pos(art.slots.main)}><Food list={main} empty="Proteína" small={small} /></div>
+        <div className="tv-slot" style={pos(art.slots.carb)}><Food list={carb} empty="Carbohidrato" small={small} /></div>
+        <div className="tv-slot" style={pos(art.slots.veg)}><Food list={veg} empty="Vegetales" small={small} /></div>
+        {/* Gramos de la proteína: sobre su compartimento */}
         {protein?.g && !small && (
           <span className="tv-g" key={protein.id}
-            style={art.round ? { left: '2%', top: '4%' } : { left: `${art.slots.main.l + 2}%`, top: `${art.slots.main.t + 3}%` }}>
+            style={{ left: `${art.slots.main.l + 2}%`, top: `${art.slots.main.t + 3}%` }}>
             {protein.g} g
           </span>
         )}
@@ -109,7 +88,6 @@ export default function TaperView({ picked, small = false, className = '' }) {
           ))}
         </div>
       )}
-      {!small && <span className="tv-name">{pack ? pack.name : 'Elige tu táper al final'}</span>}
     </div>
   )
 }

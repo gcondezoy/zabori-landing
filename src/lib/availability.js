@@ -3,6 +3,7 @@
 import { supabase, supabaseConfigurado } from './supabase'
 import { loadMenu } from './menu'
 import { todayLima } from './promos'
+import { ORDER_DAYS, addDays, dowOf, loadWeek, whenText } from './week'
 
 const SLOTS_KEY = 'zabori-slots-v1'
 const ORDERS_KEY = 'zabori-orders'
@@ -30,37 +31,39 @@ const localSlots = () => {
 }
 
 export const nowLima = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' }).format(new Date())
-const dayLima = () => new Date(`${todayLima()}T12:00:00Z`).getUTCDay()
 
 async function localAvailability() {
   const today = todayLima()
-  const orders = parse(ORDERS_KEY, []).filter((o) => o.deliveryDate === today && o.status !== 'cancelado')
-  const taken = {}
-  const sold = {}
-  orders.forEach((o) => {
-    taken[o.deliverySlot] = (taken[o.deliverySlot] || 0) + 1
-    o.items.forEach((i) => {
-      if (i.itemId) sold[i.itemId] = (sold[i.itemId] || 0) + i.qty
-      if (i.entradaId) sold[i.entradaId] = (sold[i.entradaId] || 0) + i.qty
-    })
-  })
-  const stock = {}
-  ;(await loadMenu({ includeInactive: true })).forEach((m) => {
-    if (m.dailyStock != null) stock[m.id] = Math.max(m.dailyStock - (sold[m.id] || 0), 0)
-  })
   const time = nowLima()
+  const all = parse(ORDERS_KEY, []).filter((o) => o.status !== 'cancelado')
+  const menu = await loadMenu({ includeInactive: true })
   const closures = parse(CLOSED_KEY, []).filter((c) => c.day >= today)
-  const closed = closures.some((c) => c.day === today)
-  const slots = localSlots().map((s) => {
-    const n = taken[s.id] || 0
-    const status = closed || !s.days.includes(dayLima()) ? 'closed' : s.end <= time ? 'past' : n >= s.capacity ? 'full' : 'open'
-    return { id: s.id, status }
+  const days = Array.from({ length: ORDER_DAYS }, (_, i) => {
+    const date = addDays(today, i)
+    const taken = {}
+    const sold = {}
+    all.filter((o) => o.deliveryDate === date).forEach((o) => {
+      taken[o.deliverySlot] = (taken[o.deliverySlot] || 0) + 1
+      o.items.forEach((x) => {
+        if (x.itemId) sold[x.itemId] = (sold[x.itemId] || 0) + x.qty
+        if (x.entradaId) sold[x.entradaId] = (sold[x.entradaId] || 0) + x.qty
+      })
+    })
+    const stock = {}
+    menu.forEach((m) => { if (m.dailyStock != null) stock[m.id] = Math.max(m.dailyStock - (sold[m.id] || 0), 0) })
+    const closed = closures.some((c) => c.day === date)
+    const slots = localSlots().map((s) => ({
+      id: s.id,
+      status: closed || !s.days.includes(dowOf(date)) ? 'closed' : date === today && s.end <= time ? 'past' : (taken[s.id] || 0) >= s.capacity ? 'full' : 'open',
+    }))
+    return { date, slots, stock, taken, sold }
   })
-  return { slots, stock, closures, admin: { taken, sold } }
+  return { slots: days[0].slots, stock: days[0].stock, closures, days, admin: { taken: days[0].taken, sold: days[0].sold } }
 }
 
 // { slots: [{ id, status: 'open' | 'full' | 'past' | 'closed' }], stock: { idDelPlato: unidadesQueQuedan },
-//   closures: [{ day: '2027-01-01', reason }] (días cerrados desde hoy), admin? }
+//   closures: [{ day: '2027-01-01', reason }] (días cerrados desde hoy),
+//   days: [{ date, slots, stock }] (hoy y los 6 días que siguen), admin? }. slots y stock sueltos son los de hoy.
 export async function loadAvailability() {
   if (supabaseConfigurado) {
     const { data, error } = await supabase.rpc('availability')
@@ -116,18 +119,26 @@ export async function reopenDay(day) {
 }
 
 // Modo demo: las mismas reglas que create_order en el servidor
-export async function assertAvailable(slotId, lines) {
-  const { slots, stock, closures } = await localAvailability()
-  if (closedToday(closures)) throw new Error('Hoy no estamos recibiendo pedidos.')
+export async function assertAvailable(date, slotId, lines) {
+  const { days, closures } = await localAvailability()
+  const when = whenText(date)
+  if (closures.some((c) => c.day === date)) throw new Error(`No recibimos pedidos para ${when}.`)
+  const day = days.find((d) => d.date === date)
+  if (!day) throw new Error('Solo puedes pedir para los próximos 7 días. Elige otro día.')
+  const { slots, stock } = day
+  const plan = (await loadWeek())[dowOf(date)] || []
   const slot = slots.find((s) => s.id === slotId)
   if (!slot) throw new Error('Elige tu horario de entrega')
-  if (slot.status === 'full') throw new Error('Ese horario ya se llenó. Elige otro.')
+  if (slot.status === 'full') throw new Error(`El horario que elegiste para ${when} ya se llenó. Elige otro.`)
   if (slot.status !== 'open') throw new Error('Ese horario ya no está disponible. Elige otro.')
+  lines.forEach(({ item }) => {
+    if (item.cat === 'menu' && !plan.includes(item.baseId)) throw new Error(`${item.name} ya no sale ${when}. Elige otro plato.`)
+  })
   const need = {}
   const names = {}
   lines.forEach(({ item, n }) => {
     if (item.isCustom) return
-    const id = item.baseId || item.id
+    const id = item.baseId
     need[id] = (need[id] || 0) + n
     names[id] = item.name
     if (item.entrada) {
@@ -138,7 +149,7 @@ export async function assertAvailable(slotId, lines) {
   Object.entries(need).forEach(([id, n]) => {
     const left = stock[id]
     if (left === undefined) return
-    if (left <= 0) throw new Error(`Se agotó por hoy: ${names[id]}`)
-    if (n > left) throw new Error(`Solo quedan ${left} de ${names[id]}`)
+    if (left <= 0) throw new Error(`Se agotó para ${when}: ${names[id]}`)
+    if (n > left) throw new Error(`Para ${when} solo quedan ${left} de ${names[id]}`)
   })
 }

@@ -86,8 +86,8 @@ export function topItems(orders, limit = 8) {
 // Lo que falta cocinar en un día, por horario: solo pedidos pagados y sin entregar.
 // { groups: [{ slot, orders, delivery, dishes, entradas, tapers, custom, notes }], total, unpaid }
 export function kitchen(orders, day) {
-  const today = orders.filter((o) => o.deliveryDate === day && isOpen(o))
-  const paid = today.filter((o) => !isUnpaid(o)).sort(byDelivery)
+  const due = orders.filter((o) => o.deliveryDate === day && isOpen(o))
+  const paid = due.filter((o) => !isUnpaid(o)).sort(byDelivery)
   const slots = [...new Set(paid.map((o) => o.deliverySlot))]
   const build = (list, slot) => {
     const c = { dishes: {}, entradas: {}, tapers: {}, custom: {} }
@@ -95,7 +95,7 @@ export function kitchen(orders, day) {
     list.forEach((o) => o.items.forEach((i) => {
       if (i.itemId === 'arma' || i.name === 'Arma tu plato') return add('custom', i.detail || 'Sin detalle', i.qty)
       add('dishes', i.name, i.qty)
-      // El detalle de un menú es "Entrada: Sopa de casa · Táper de bagazo"
+      // El detalle de un menú es "Entrada: Sopa de casa" (los pedidos antiguos traen además su táper)
       ;(i.detail || '').split(' · ').filter(Boolean).forEach((part) => {
         if (part.startsWith('Entrada: ')) add('entradas', part.slice(9), i.qty)
         else add('tapers', part, i.qty)
@@ -111,7 +111,7 @@ export function kitchen(orders, day) {
   return {
     groups: slots.map((s) => build(paid.filter((o) => o.deliverySlot === s), s)),
     total: build(paid, null),
-    unpaid: today.length - paid.length,
+    unpaid: due.length - paid.length,
   }
 }
 

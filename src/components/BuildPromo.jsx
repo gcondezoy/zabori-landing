@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CookingPot, Grains, Carrot, Drop, Package, Shuffle, ArrowRight } from '@phosphor-icons/react'
+import { CookingPot, Grains, Carrot, Drop, Shuffle, ArrowRight } from '@phosphor-icons/react'
 import { useMenu } from '../context/MenuContext'
 import { chosen, hasSizes, sizeId } from '../lib/build'
 import TaperView from './TaperView'
 import { site } from '../config/site'
 import Reveal from './Reveal'
 
-const ICONS = { proteina: CookingPot, carbo: Grains, acomp: Carrot, crema: Drop, taper: Package }
+const ICONS = { proteina: CookingPot, carbo: Grains, acomp: Carrot, crema: Drop }
 const INTERVAL = 3200
 
 // Eventos para que la carta abra una pestaña desde otra sección
 export const OPEN_MENU_EVENT = 'zabori:open-menu'
 // Evento para que la carta abra la pestaña "Arma tu plato"
 export const OPEN_BUILD_EVENT = 'zabori:open-build'
+// Evento para que la carta muestre toda la semana
+export const OPEN_WEEK_EVENT = 'zabori:open-week'
 // Evento para que la carta abra la pestaña "Shots"
 export const OPEN_SHOTS_EVENT = 'zabori:open-shots'
 
@@ -25,7 +27,7 @@ function randomCombo(build) {
   const ids = []
   build.groups.forEach((g) => {
     const opts = build.options.filter((o) => o.grp === g.id).sort(() => Math.random() - 0.5)
-    // En el ejemplo siempre hay al menos una opción por grupo (para que el táper no luzca vacío)
+    // En el ejemplo siempre hay al menos una opción por grupo (para que el plato no luzca vacío)
     const lo = Math.max(g.min, 1)
     const n = lo + Math.floor(Math.random() * (Math.min(g.max, opts.length) - lo + 1))
     // Las opciones con porción se eligen con un gramaje al azar ("p-pollo@150")
@@ -45,6 +47,14 @@ export function openShots(e) {
   e.preventDefault()
   window.dispatchEvent(new Event(OPEN_SHOTS_EVENT))
   document.getElementById('menu')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' })
+}
+
+// Desde el pedido: elegir otro día viendo toda la semana
+export function openWeek() {
+  const menu = document.getElementById('menu')
+  if (!menu) { window.location.hash = '#menu'; return } // está en otra página (Mi cuenta, Seguir…)
+  window.dispatchEvent(new Event(OPEN_WEEK_EVENT))
+  menu.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' })
 }
 
 export default function BuildPromo() {
@@ -94,7 +104,7 @@ export default function BuildPromo() {
         <Reveal className="promo-demo" delay={150}>
           <div className="combo" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
             <TaperView key={tick} picked={picked} className="combo-collage" />
-            <p className="combo-list">{picked.filter((o) => o.grp !== 'taper').map((o) => o.name).join(' · ')}</p>
+            <p className="combo-list">{picked.map((o) => o.name).join(' · ')}</p>
             <button type="button" className="combo-shuffle" onClick={shuffle}>
               <Shuffle size={18} weight="bold" /> Otra combinación
             </button>

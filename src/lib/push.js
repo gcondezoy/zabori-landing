@@ -46,17 +46,16 @@ async function subscribeBrowser() {
 }
 
 // Debe llamarse al tocar un botón: los navegadores no piden permiso de otra forma
-export async function enablePush(code, phone) {
+export async function enablePush(codes, phone) {
   const subscription = await subscribeBrowser()
   if (!subscription) return Notification.permission
-  const { data, error } = await supabase.rpc('save_push_subscription', {
-    p_code: code, p_phone: (phone || '').replace(/\D/g, '').slice(-4), p_sub: subscription.toJSON(),
-  })
-  if (error || data !== true) throw new Error('No pudimos activar los avisos. Inténtalo de nuevo.')
+  const last4 = (phone || '').replace(/\D/g, '').slice(-4)
+  const results = await Promise.all(codes.map((code) => supabase.rpc('save_push_subscription', { p_code: code, p_phone: last4, p_sub: subscription.toJSON() })))
+  if (results.some(({ data, error }) => error || data !== true)) throw new Error('No pudimos activar los avisos. Inténtalo de nuevo.')
   try {
-    localStorage.setItem(DONE_KEY, JSON.stringify([...doneList().slice(-19), code]))
+    localStorage.setItem(DONE_KEY, JSON.stringify([...doneList().slice(-19), ...codes]))
     const phones = JSON.parse(localStorage.getItem(PHONE_KEY)) || {}
-    localStorage.setItem(PHONE_KEY, JSON.stringify({ ...phones, [code]: (phone || '').replace(/\D/g, '').slice(-4) }))
+    localStorage.setItem(PHONE_KEY, JSON.stringify({ ...phones, ...Object.fromEntries(codes.map((c) => [c, last4])) }))
   } catch { /* solo evita repetir el botón */ }
   return 'granted'
 }

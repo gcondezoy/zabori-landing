@@ -78,11 +78,11 @@ export default function CuposAdmin({ orders }) {
   return (
     <section className="cupos">
       <div className="section-head"><h2>Horarios y stock</h2></div>
-      <p className="muted">Los números de "Hoy" se reinician solos cada día. Un pedido cancelado devuelve su cupo y sus unidades.</p>
+      <p className="muted">El cupo y el stock valen para cada día por separado: un pedido para el miércoles descuenta del miércoles. Aquí ves los números de hoy. Un pedido cancelado devuelve su cupo y sus unidades.</p>
       {err && <p className="form-err" role="alert">{err}</p>}
       {!data ? !err && <p className="muted">Cargando…</p> : (
         <>
-          <ClosuresCard onSaved={fetchAll} />
+          <ClosuresCard orders={orders} onSaved={fetchAll} />
           <div className="panel-card cu-group">
             <h3 className="card-title">Rangos de entrega</h3>
             <p className="muted bo-help">Cuántos pedidos recibes en cada rango. Se bloquea solo al llenarse y cuando termina su horario. Con 0 queda cerrado.</p>

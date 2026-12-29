@@ -13,7 +13,7 @@ const PEOPLE = [
 const STREETS = ['Av. Universitaria', 'Jr. Las Begonias', 'Av. Carlos Izaguirre', 'Calle Los Pinos', 'Av. Naranjal']
 const NOTES = ['Sin ají, por favor', 'Tocar el timbre 2 veces', 'Cubiertos descartables', 'Dejar en portería']
 
-// Un "Arma tu plato" al azar: 1 proteína, 1 carbohidrato, 0-2 acompañamientos, 0-1 crema y su táper
+// Un "Arma tu plato" al azar: 1 proteína, 1 carbohidrato, 0-2 acompañamientos, 0-1 crema
 function demoBuiltPlate(pick) {
   const of = (grp) => buildSeed.options.filter((o) => o.grp === grp)
   const prot = pick(of('proteina'))
@@ -21,7 +21,6 @@ function demoBuiltPlate(pick) {
   const opts = [{ ...prot, name: size.g ? `${prot.name} ${size.g} g` : prot.name, price: size.price }, pick(of('carbo'))]
   const acomp = of('acomp').sort(() => Math.random() - 0.5).slice(0, Math.floor(Math.random() * 3))
   if (Math.random() > 0.4) opts.push(...acomp, pick(of('crema')))
-  opts.push(pick(of('taper')))
   return {
     name: 'Arma tu plato',
     detail: opts.map((o) => o.name).join(' · '),
@@ -54,9 +53,8 @@ export function seedDemoOrders(menu, days = 14) {
       const items = Math.random() < 0.3
         ? [demoBuiltPlate(pick)]
         : [(() => {
-          const taper = pick(buildSeed.options.filter((o) => o.grp === 'taper'))
-          const detail = [entradas.length && `Entrada: ${pick(entradas).name}`, taper.name].filter(Boolean).join(' · ')
-          return { name: main.name, detail, price: main.price + taper.price, qty: 1 + (Math.random() > 0.7 ? 1 : 0) }
+          const detail = entradas.length ? `Entrada: ${pick(entradas).name}` : ''
+          return { name: main.name, detail, price: main.price, qty: 1 + (Math.random() > 0.7 ? 1 : 0) }
         })()]
       if (extras.length && Math.random() > 0.45) { const x = pick(extras); items.push({ name: x.name, price: x.price, qty: 1 }) }
       const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0)

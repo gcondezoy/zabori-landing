@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Bell, CheckCircle } from '@phosphor-icons/react'
 import { enablePush, pushState } from '../lib/push'
 
-// Ofrece recibir en el celular los cambios de estado de un pedido
-export default function PushOptIn({ code, phone }) {
+// Ofrece recibir en el celular los cambios de estado de un pedido (o de los pedidos de varios días)
+export default function PushOptIn({ codes, phone }) {
+  const [code] = codes
   const [state, setState] = useState(() => pushState(code))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -34,7 +35,7 @@ export default function PushOptIn({ code, phone }) {
   const activate = async () => {
     setBusy(true); setErr('')
     try {
-      const result = await enablePush(code, phone)
+      const result = await enablePush(codes, phone)
       setState(result === 'granted' ? 'done' : pushState(code))
     } catch (e) {
       setErr(e.message || 'No pudimos activar los avisos.')

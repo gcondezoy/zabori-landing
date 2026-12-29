@@ -690,7 +690,6 @@ h2 { font-size: clamp(1.9rem, 3.8vw, 2.8rem); font-weight: 900; }
 .tp-head img { width: 72px; height: 54px; object-fit: cover; border-radius: 12px; flex: none; }
 .tp-head small { font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--red); }
 .tp-head h3 { font-size: 1.35rem; }
-.tp-options { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 .tp-step { display: grid; gap: 8px; }
 .tp-step h4 { margin: 0; font-size: .95rem; }
 .tp-entradas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -701,14 +700,6 @@ h2 { font-size: clamp(1.9rem, 3.8vw, 2.8rem); font-weight: 900; }
 .tp-foot { display: flex; gap: 10px; align-items: center; }
 .tp-add { flex: 1; white-space: nowrap; padding-inline: 14px; }
 .tp-add:disabled { opacity: .6; cursor: not-allowed; }
-/* En celular: una fila por táper (foto a la izquierda), sin cortar nombres largos */
-@media (max-width: 480px) {
-  .tp-options { grid-template-columns: 1fr !important; }
-  .tp-options .b-opt.has-img { grid-template-columns: 84px 20px minmax(0, 1fr); grid-template-areas: "img chk name" "img chk price"; align-items: center; column-gap: 12px; padding: 10px; }
-  .tp-options .b-opt.has-img .b-thumb { margin-bottom: 0; }
-  .tp-options .b-opt.has-img .b-name { align-self: end; }
-  .tp-options .b-opt.has-img .b-price { align-self: start; }
-}
 .card-add { display: inline-flex; align-items: center; gap: 8px; }
 .in-cart { font-size: .75rem; font-weight: 700; color: var(--red); background: #e1f0f2; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
 .footer-slogan { font-family: "Nunito Variable", sans-serif; font-weight: 800; font-size: 1.15rem; color: var(--yellow); margin: 6px 0 2px; }
@@ -911,16 +902,13 @@ h1, h2 { text-wrap: balance; }
 /* ---------- Táper real visto desde arriba (TaperView) ---------- */
 .tv { position: relative; width: 100%; display: grid; justify-items: center; gap: 8px; }
 .tv-stage { position: relative; width: 100%; }
-.tv-round .tv-stage { width: 86%; }
 .tv-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: tv-fade .45s ease both; }
 @keyframes tv-fade { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
-.tv-round-in { position: absolute; border-radius: 50%; overflow: hidden; }
 .tv-slot { position: absolute; overflow: hidden; display: grid; place-items: center; }
 .tv-food { position: absolute; inset: 4%; display: grid; gap: 4%; }
 .tv-food[data-n="2"] { grid-template-columns: 1fr 1fr; }
 .tv-food[data-n="3"], .tv-food[data-n="4"] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
 .tv-food[data-n="3"] .tv-bite:first-child { grid-row: 1 / 3; }
-.tv-round .tv-food { inset: 2%; gap: 3%; }
 
 /* Cada ingrediente: cae dentro del compartimento con un pequeño rebote */
 .tv-bite { position: relative; min-width: 0; min-height: 0; border-radius: 12px; overflow: hidden; animation: tv-drop .55s cubic-bezier(.2, .9, .25, 1.25) both; box-shadow: 0 2px 6px rgba(60, 40, 10, .25); }
@@ -934,7 +922,6 @@ h1, h2 { text-wrap: balance; }
   100% { opacity: 1; transform: none; }
 }
 @keyframes tv-out { to { opacity: 0; transform: scale(.75) translateY(10%); } }
-.tv-round .tv-bite { border-radius: 4px; }
 
 .tv-empty { position: relative; z-index: 1; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: rgba(95, 75, 35, .55); text-align: center; padding: 6px; }
 .tv-g { position: absolute; z-index: 4; padding: 4px 10px; border-radius: 999px; background: var(--red); color: var(--yellow); font-weight: 900; font-size: .85rem; box-shadow: 0 4px 10px rgba(0, 0, 0, .25); animation: pop .35s .2s cubic-bezier(.2, .8, .2, 1.3) both; }
@@ -945,12 +932,10 @@ h1, h2 { text-wrap: balance; }
 .tv-dip img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .tv-dip small { font-size: .55rem; font-weight: 700; text-align: center; }
 .tv-dip.out { animation: tv-out .32s ease forwards; }
-.tv-name { font-size: .78rem; font-weight: 700; color: inherit; opacity: .85; }
 
 /* Versión mini (resumen fijo en celular) */
 .tv-sm .tv-bite { border-radius: 3px; box-shadow: none; }
 .tv-sm .tv-bite::after { box-shadow: inset 0 0 4px rgba(40, 25, 5, .3); }
-.tv-sm.tv-round .tv-stage { width: 100%; }
 
 /* En el resumen del armador */
 .b-summary .b-collage { width: min(270px, 100%); justify-self: center; margin: 4px 0 6px; color: #d8ecee; }
@@ -1745,3 +1730,118 @@ html { overflow-x: clip; }
 .plate-label-wait { visibility: hidden; }
 @keyframes plate-wait { from { opacity: .35; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .plate-wait::after { animation: none; } }
+
+/* Entradas del día: foto y nombre, se marca una antes de elegir el segundo */
+.en-block { margin: 0 0 26px; }
+.en-list { display: grid; gap: 12px; }
+.en-card { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); text-align: left; overflow: hidden; transition: border-color .18s ease, background-color .18s ease, transform .14s var(--ease-out); }
+button.en-card { cursor: pointer; }
+.en-photo { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: #fff; color: rgba(255, 253, 245, .9); }
+.en-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.en-text { display: grid; align-content: center; gap: 3px; flex: 1; padding: 10px 12px 12px; }
+.en-text b { font-family: 'Nunito Variable', sans-serif; font-size: 1rem; font-weight: 800; line-height: 1.2; overflow-wrap: break-word; }
+.en-text small { color: var(--muted); font-size: .84rem; line-height: 1.3; }
+.en-text .en-low { color: #a8501a; font-weight: 700; }
+.en-check { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid #b9c7ca; border-radius: 50%; background: #fff; color: var(--yellow); transition: background-color .18s ease, border-color .18s ease; }
+.en-check svg { animation: pop .18s var(--ease-out); }
+.en-card.on { border-color: var(--red); outline: 1px solid var(--red); background: #e6f1f2; }
+.en-card.on .en-check { background: var(--red); border-color: var(--red); }
+button.en-card:active:not(:disabled) { transform: scale(.98); }
+.en-card:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+.en-card.gone { cursor: not-allowed; }
+.en-card.gone .en-photo img { filter: grayscale(1); opacity: .55; }
+.en-card.gone b { color: var(--muted); }
+.en-list.no-photos .en-text { padding: 14px 48px 14px 14px; }
+@media (hover: hover) { button.en-card:hover:not(:disabled) { border-color: var(--red); } }
+
+/* Celular: dos lado a lado; con tres o más se desliza y asoma la siguiente */
+@media (max-width: 640px) {
+  .en-list.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .en-list.n3 { display: flex; margin-inline: -16px; padding: 3px 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .en-list.n3::-webkit-scrollbar { display: none; }
+  .en-list.n3 > .en-card { flex: 0 0 max(42%, 136px); scroll-snap-align: start; }
+  .en-list.n1 .en-card { flex-direction: row; }
+  .en-list.n1 .en-photo { flex: 0 0 130px; }
+}
+/* Pantallas anchas: foto a la izquierda, para que el segundo siga siendo el protagonista */
+@media (min-width: 641px) {
+  .en-list { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px 20px; }
+  .en-list.n1 { grid-template-columns: minmax(0, 420px); }
+  .en-list:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .en-card { flex-direction: row; }
+  .en-photo { flex: 0 0 148px; }
+  .en-text { padding: 12px 48px 12px 16px; }
+  .en-text b { font-size: 1.12rem; }
+  .en-check { top: 50%; right: 14px; margin-top: -13px; }
+}
+@media (prefers-reduced-motion: reduce) { .en-card, .en-check { transition: none; } .en-check svg { animation: none; } }
+
+/* Ventana "arma tu menú": entradas con foto y botón siempre a la vista */
+.tp-entradas.with-img { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tp-entradas .b-thumb.no-photo { display: grid; place-items: center; color: rgba(255, 253, 245, .9); }
+.tp-entradas .b-opt.has-img:disabled .b-thumb { filter: grayscale(1); }
+@media (min-width: 481px) { .tp-entradas.with-img:has(> :nth-child(3)):not(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.taper-modal { grid-template-columns: minmax(0, 1fr); padding-bottom: 0; }
+@media (max-width: 360px) { .taper-modal .tp-add { padding-inline: 8px; font-size: .92rem; white-space: normal; line-height: 1.15; } }
+.taper-modal .tp-foot { position: sticky; bottom: 0; z-index: 2; margin-inline: -28px; padding: 12px 28px 18px; background: var(--bg); border-top: 1px solid var(--line); }
+
+/* Elegir el día de entrega */
+.ds { display: grid; gap: 10px; margin-top: 22px; }
+.ds-days { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; max-width: 560px; }
+.ds-day { position: relative; display: grid; justify-items: center; align-content: center; min-height: 64px; padding: 6px 2px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); line-height: 1.15; transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .14s var(--ease-out); }
+.ds-day small { font-size: .82rem; font-weight: 600; text-transform: capitalize; }
+.ds-day b { font-family: 'Nunito Variable', sans-serif; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ds-day i { font-size: .68rem; font-style: normal; font-weight: 700; }
+.ds-day.on { background: var(--red); border-color: var(--red); color: var(--yellow); }
+.ds-day:disabled { background: #f4f1e8; color: var(--muted); cursor: not-allowed; }
+.ds-day:active:not(:disabled) { transform: scale(.96); }
+.ds-day:focus-visible, .ds-week:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+@media (hover: hover) { .ds-day:hover:not(:disabled) { border-color: var(--red); } }
+.ds-n { position: absolute; top: -7px; right: -3px; min-width: 21px; height: 21px; display: grid; place-items: center; padding: 0 5px; border: 2px solid var(--bg); border-radius: 999px; background: var(--yellow); color: var(--ink); font-size: .74rem; font-weight: 800; }
+.ds-week { justify-self: start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--red); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+#menu .ds + .tabs { margin-top: 14px; }
+@media (min-width: 700px) { .ds { grid-template-columns: minmax(0, 560px) auto; align-items: center; justify-content: start; gap: 22px; } }
+
+@media (max-width: 360px) { .ds-days { gap: 4px; } .ds-day i { font-size: .6rem; } }
+
+/* La semana completa */
+.wo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; margin-top: 20px; }
+.wo-day { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.wo-day header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.wo-day h3 { font-size: 1.2rem; }
+.wo-day header strong { color: var(--red); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wo-day ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wo-day li { display: flex; align-items: center; gap: 12px; font-weight: 600; line-height: 1.25; }
+.wo-day li img, .wo-ph { flex: none; width: 64px; height: 48px; border-radius: 10px; object-fit: cover; }
+.wo-ph { display: grid; place-items: center; color: rgba(255, 253, 245, .9); }
+.wo-extra { display: grid; gap: 3px; margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.wo-extra b { color: var(--ink); font-weight: 600; }
+.wo-note { margin: 0; color: var(--muted); }
+.wo-off { padding: 3px 10px; border-radius: 999px; background: #f1ecdc; color: var(--muted); font-size: .8rem; font-weight: 700; }
+.wo-day.off { background: #faf6ea; }
+.wo-day .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin-top: auto; }
+
+/* Carrito, confirmación y seguimiento por día */
+.cart-day > header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 20px 0; }
+.cart-day h4 { color: var(--red); font-size: 1rem; }
+.cart-day > header span { color: var(--muted); font-size: .9rem; font-weight: 600; }
+.cart-day > .line-issue { margin: 6px 20px 0; font-size: .86rem; }
+.cart-day + .cart-day { border-top: 6px solid #f7efd2; }
+.cart-day .lines { padding-top: 0; }
+.cart-day .lines li:last-child { border-bottom: 0; }
+.drawer-more { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: -4px; }
+.drawer-foot .drawer-more .btn { margin: 0; padding-inline: 8px; }
+.done-orders { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; color: var(--ink); }
+.done-orders li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; }
+.done-orders span { display: grid; }
+.done-orders span:last-child { flex: none; text-align: right; white-space: nowrap; }
+.done-orders small { color: var(--muted); font-size: .84rem; }
+.track-days, .d-days { display: flex; flex-wrap: wrap; gap: 8px; }
+.track-days button, .d-days button { padding: 9px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-weight: 600; text-align: left; }
+.track-days button.on, .d-days button.on { border-color: var(--red); background: #e1f0f2; color: var(--red); }
+.d-days small { display: block; color: var(--muted); font-size: .8rem; font-weight: 500; }
+
+/* Panel: avisos por día */
+.cl-warn { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: #fff1c4; color: #6b4a00; font-size: .9rem; font-weight: 600; }
+.admin .k-days { margin: 0 0 12px; }
+.otable .c-total .sub { white-space: normal; }
